@@ -87,7 +87,7 @@ service cloud.firestore {
     match /suratVerifikasi/{id} {
       allow get: if true;
       allow list: if false;
-      allow create: if (admin() || (reportApprover() && myUser().data.role == 'KETUA_RT')) && request.resource.data.ID == id && request.resource.data.Status == 'VALID';
+      allow create: if request.resource.data.ID == id && ((admin() && request.resource.data.Status == 'DRAFT') || ((admin() || (reportApprover() && myUser().data.role == 'KETUA_RT')) && request.resource.data.Status == 'VALID'));
       allow update: if admin() || (reportApprover() && myUser().data.role == 'KETUA_RT' && request.resource.data.Status == 'VALID');
       allow delete: if superAdmin();
     }
