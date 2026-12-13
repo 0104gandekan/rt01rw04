@@ -209,7 +209,7 @@
     .ronda-mini-swap{margin-top:7px;padding:6px 8px;border-radius:10px;background:#ecfdf3;color:#067647;font-size:9.5px;line-height:1.35}
     .ronda-card-actions{display:flex;gap:6px;margin-top:auto;padding-top:9px}.ronda-card-actions .btn{padding:8px 9px;border-radius:10px;font-size:10px;min-height:34px;flex:1;display:flex;justify-content:center;align-items:center;gap:5px}.ronda-action-placeholder{visibility:hidden}
     .ronda-swipe-hint{font-size:9px;color:#98a2b3;padding:0 14px 10px;display:flex;align-items:center;gap:6px}
-    @media(max-width:360px){.ronda-card-mini{flex-basis:82%;min-height:344px}.pos-card{flex-basis:86%}}
+    @media(max-width:360px){.ronda-card-mini{flex:0 0 100%;width:100%;min-height:344px}.pos-card{flex-basis:86%}}.ronda-horizontal .ronda-card-mini{flex:0 0 100%;width:100%;max-width:none;min-height:430px}.ronda-horizontal{width:100%}.schedule-slider-wrap:has(#rondaHomeSlider){width:100%;padding-left:0;padding-right:0}.ronda-horizontal .ronda-card-body{min-height:330px}
 
     .officials.photo-mode{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
     .official.photo-card{padding:0;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:18px;text-align:center;box-shadow:0 8px 22px rgba(15,39,65,.06)}
@@ -467,8 +467,24 @@ function nextPosyanduDate(p,from=new Date()){
 }
 function scheduleDateLabel(d){return d?d.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'}):'Tanggal belum ditentukan'}
 function scheduledRondaRows(){
- const today=new Date();today.setHours(0,0,0,0);
- return (state.data.rondaWeek||[]).map(x=>({...x,_date:dateFromKey(x.Tanggal)})).filter(x=>x._date&&x._date>=today).sort((a,b)=>a._date-b._date).slice(0,7);
+ const base=new Date();base.setHours(12,0,0,0);
+ const source=state.data.rondaWeek||[];
+ const todayData=state.data.rondaToday||{};
+ const names=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+ const roster=new Map();
+ source.forEach(x=>{
+  const d=dateFromKey(x.Tanggal),day=weekdayIndex(x.Hari)|| (x.Hari==='Minggu'?0:-1);
+  const key=day>=0?day:(d?d.getDay():-1);
+  if(key>=0&&!roster.has(key))roster.set(key,x);
+ });
+ const out=[];
+ for(let i=0;i<14;i++){
+  const date=new Date(base);date.setDate(base.getDate()+i);
+  const day=date.getDay(),shift=roster.get(day)||(i===0&&todayData.Petugas?.length?todayData:null);
+  if(!shift)continue;
+  out.push({...shift,Hari:names[day],Tanggal:localDateKey(date),_date:date,_isToday:i===0});
+ }
+ return out;
 }
 function scheduledPosyanduRows(){
  const today=new Date();today.setHours(0,0,0,0);
@@ -482,13 +498,11 @@ function rondaFeature(r){
 function slideSchedule(button,direction){const slider=button.parentElement.querySelector('.schedule-slider');if(slider)slider.scrollBy({left:direction*slider.clientWidth,behavior:'smooth'})}
 
 function rondaMiniCard(x,todayData,cfg,index){
-  const isToday=normalizeDate(x.Tanggal)===normalizeDate(todayStr());
+  const date=x._date||dateFromKey(x.Tanggal)||new Date(),isToday=!!x._isToday||localDateKey(date)===localDateKey(new Date());
   const limit=Math.max(1,Number(cfg.RONDA_PETUGAS_PER_SHIFT||x.PetugasPerShift||5)||5);
   const p=(x.Petugas||[]).slice(0,limit);
   const swaps=(x.TukarJaga||[]).filter(s=>['DISETUJUI','AKTIF','APPROVED'].includes(String(s.Status||'').toUpperCase()));
-  const colors=['#08775e','#1768d5','#7c3aed','#b7791f','#0f766e','#9f1239','#334155'];
-  const c=isToday?'#08775e':colors[index%colors.length];
-  return `<article class="ronda-card-mini"><div class="ronda-card-top" style="background:${c}"><div><div class="ronda-card-day">${esc(x.Hari||'Jadwal Ronda')}</div><div class="ronda-card-date">${formatLongDate(x.Tanggal||todayStr())}</div></div><span class="ronda-card-status">${isToday?'HARI INI':'JADWAL'}</span></div><div class="ronda-card-body"><div class="ronda-card-info"><i class="fa-regular fa-clock"></i> <b>${esc(x.JamMulai||'22:00')} - ${esc(x.JamSelesai||'04:00')} WIB</b><br><i class="fa-solid fa-user-shield"></i> Koordinator: <b>${esc(x.Koordinator||'-')}</b></div><div class="ronda-mini-petugas">${p.map((n,i)=>`<div class="ronda-mini-person"><span class="ronda-mini-num">${i+1}</span><span>${esc(n)}</span></div>`).join('')}</div>${swaps.length?`<div class="ronda-mini-swap"><i class="fa-solid fa-right-left"></i> ${esc(swaps[0].PetugasAwal||'-')} → ${esc(swaps[0].PetugasPengganti||'-')}</div>`:''}<div class="ronda-card-actions"><button class="btn btn-green" onclick="go('ronda')"><i class="fa-solid fa-calendar-week"></i> Detail</button>${isToday?`<button class="btn btn-blue" onclick="go('rondaReport')"><i class="fa-solid fa-clipboard-check"></i> Laporan</button>`:`<button class="btn btn-light ronda-action-placeholder" tabindex="-1" aria-hidden="true">Laporan</button>`}</div></div></article>`;
+  return `<article class="ronda-card-mini"><div class="ronda-card-top" style="background:#08775e"><div><div class="ronda-card-day">${esc(['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][date.getDay()])}</div><div class="ronda-card-date">${scheduleDateLabel(date)}</div></div><span class="ronda-card-status">${isToday?'HARI INI':'JADWAL'}</span></div><div class="ronda-card-body"><div class="ronda-card-info"><i class="fa-regular fa-clock"></i> <b>${esc(x.JamMulai||'22:00')} - ${esc(x.JamSelesai||'04:00')} WIB</b><br><i class="fa-solid fa-user-shield"></i> Koordinator: <b>${esc(x.Koordinator||'-')}</b></div><div class="ronda-mini-petugas">${p.length?p.map((n,i)=>`<div class="ronda-mini-person"><span class="ronda-mini-num">${i+1}</span><span>${esc(n)}</span></div>`).join(''):'<div class="ronda-mini-person">Petugas belum ditentukan</div>'}</div>${swaps.length?`<div class="ronda-mini-swap"><i class="fa-solid fa-right-left"></i> ${esc(swaps[0].PetugasAwal||'-')} → ${esc(swaps[0].PetugasPengganti||'-')}</div>`:''}<div class="ronda-card-actions"><button class="btn btn-green" onclick="go('ronda')"><i class="fa-solid fa-calendar-week"></i> Detail</button>${isToday?`<button class="btn btn-blue" onclick="go('rondaReport')"><i class="fa-solid fa-clipboard-check"></i> Laporan</button>`:`<span></span>`}</div></div></article>`;
 }
 
 function homePosyandu(){
