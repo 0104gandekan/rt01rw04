@@ -6,6 +6,7 @@ service cloud.firestore {
     function active() { return signedIn() && myUser().data.status == 'AKTIF'; }
     function admin() { return active() && (myUser().data.role == 'ADMIN' || myUser().data.role == 'SUPER_ADMIN'); }
     function ketuaRT() { return active() && myUser().data.role == 'KETUA_RT'; }
+    function reportApprover() { return active() && myUser().data.role in ['BENDAHARA','SEKRETARIS','KETUA_RW','KETUA_RT']; }
     function rondaManager() { return admin() || ketuaRT(); }
     function superAdmin() { return active() && myUser().data.role == 'SUPER_ADMIN'; }
     function isBootstrapEmail() {
@@ -86,11 +87,16 @@ service cloud.firestore {
     match /suratVerifikasi/{id} {
       allow get: if true;
       allow list: if false;
-      allow create: if admin() && request.resource.data.ID == id && request.resource.data.Status == 'VALID';
-      allow update: if admin();
+      allow create: if (admin() || (reportApprover() && myUser().data.role == 'KETUA_RT')) && request.resource.data.ID == id && request.resource.data.Status == 'VALID';
+      allow update: if admin() || (reportApprover() && myUser().data.role == 'KETUA_RT' && request.resource.data.Status == 'VALID');
       allow delete: if superAdmin();
     }
-    match /laporanBulanan/{id} { allow read, write: if admin(); }
+    match /laporanBulanan/{id} {
+      allow read: if admin() || reportApprover();
+      allow create: if admin() && request.resource.data.ID == id && request.resource.data.Status == 'DRAFT';
+      allow update: if admin() || (reportApprover() && resource.data.NextApprover == myUser().data.role && request.resource.data.Approvals.size() == resource.data.Approvals.size() + 1);
+      allow delete: if superAdmin();
+    }
 
     match /fcmTokens/{id} {
       allow create, update, delete: if active() && request.resource.data.uid == request.auth.uid;
