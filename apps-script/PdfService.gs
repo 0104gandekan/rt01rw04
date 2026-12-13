@@ -121,14 +121,14 @@ function appendTwoSignsWithImages_(body,sigs){
 function appendVerificationBlock_(body,v){
   const id=String(v.id||''),url=String(v.verifyUrl||'');
   if(!id||!/^https:\/\//i.test(url))throw new Error('QR pengesahan harus memiliki ID dan URL HTTPS.');
-  const qrUrl='https://quickchart.io/qr?size=140&margin=1&text='+encodeURIComponent(url);
+  const qrUrl='https://quickchart.io/qr?size=180&margin=1&text='+encodeURIComponent(url);
   const response=UrlFetchApp.fetch(qrUrl,{muteHttpExceptions:true,followRedirects:true});
   if(response.getResponseCode()!==200)throw new Error('QR pengesahan gagal dibuat. PDF tidak diterbitkan.');
   const blob=Utilities.newBlob(response.getContent(),'image/png','qr-pengesahan.png');
   body.appendParagraph('PENGESAHAN & VERIFIKASI DOKUMEN').setBold(true).setFontSize(8).setSpacingBefore(2).setSpacingAfter(1);
   const table=body.appendTable(),row=table.appendTableRow(),left=row.appendTableCell(),right=row.appendTableCell();table.setBorderWidth(0);
   [left,right].forEach(cell=>{cell.setPaddingTop(1).setPaddingBottom(1).setPaddingLeft(3).setPaddingRight(3)});
-  left.appendImage(blob).setWidth(54).setHeight(54);
+  left.appendImage(blob).setWidth(64).setHeight(64);
   right.appendParagraph('Pindai QR untuk memeriksa status dan keaslian surat.').setBold(true).setFontSize(7).setSpacingBefore(0).setSpacingAfter(1);
   right.appendParagraph('ID Verifikasi: '+id).setFontSize(6).setSpacingBefore(0).setSpacingAfter(0);
   right.appendParagraph(url).setFontSize(5).setSpacingBefore(0).setSpacingAfter(0);
