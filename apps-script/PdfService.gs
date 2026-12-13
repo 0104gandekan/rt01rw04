@@ -97,15 +97,18 @@ function appendLetterSignatures_(body,c,x){
   }
 }
 function appendFourSignsWithImages_(body,sigs){
-  const t=body.appendTable(),r1=t.appendTableRow(),r2=t.appendTableRow(),r3=t.appendTableRow();t.setBorderWidth(0);
-  sigs.forEach(s=>{
-    const title=r1.appendTableCell(),sig=r2.appendTableCell(),name=r3.appendTableCell();
-    [title,sig,name].forEach(cell=>{cell.setPaddingTop(1).setPaddingBottom(1).setPaddingLeft(3).setPaddingRight(3)});
-    title.appendParagraph(String(s.title||'')).setFontSize(7).setSpacingBefore(0).setSpacingAfter(0).setLineSpacing(1);
-    const blob=imageBlob_(s.fileId,s.url);
-    if(blob){try{sig.appendImage(blob).setWidth(48).setHeight(27)}catch(e){sig.appendParagraph('').setFontSize(5)}}else sig.appendParagraph('').setFontSize(5);
-    name.appendParagraph(String(s.name||'')).setBold(true).setFontSize(7).setSpacingBefore(0).setSpacingAfter(0).setLineSpacing(1);
-  });
+  const t=body.appendTable();t.setBorderWidth(0);
+  for(let pair=0;pair<2;pair++){
+    const group=sigs.slice(pair*2,pair*2+2),titleRow=t.appendTableRow(),signRow=t.appendTableRow(),nameRow=t.appendTableRow();
+    group.forEach(s=>{
+      const title=titleRow.appendTableCell(),sig=signRow.appendTableCell(),name=nameRow.appendTableCell();
+      [title,sig,name].forEach(cell=>{cell.setPaddingTop(1).setPaddingBottom(1).setPaddingLeft(5).setPaddingRight(5)});
+      title.appendParagraph(String(s.title||'')).setFontSize(8).setAlignment(DocumentApp.HorizontalAlignment.CENTER).setSpacingBefore(0).setSpacingAfter(0).setLineSpacing(1);
+      const blob=imageBlob_(s.fileId,s.url);
+      if(blob){try{sig.appendImage(blob).setWidth(58).setHeight(32).getParent().asParagraph().setAlignment(DocumentApp.HorizontalAlignment.CENTER)}catch(e){sig.appendParagraph('').setFontSize(5)}}else sig.appendParagraph('').setFontSize(5);
+      name.appendParagraph(String(s.name||'')).setBold(true).setFontSize(8).setAlignment(DocumentApp.HorizontalAlignment.CENTER).setSpacingBefore(0).setSpacingAfter(0).setLineSpacing(1);
+    });
+  }
 }
 function appendTwoSignsWithImages_(body,sigs){
   const t=body.appendTable(),r1=t.appendTableRow(),r2=t.appendTableRow(),r3=t.appendTableRow();t.setBorderWidth(0);
