@@ -451,7 +451,7 @@ function quickMenu(){
 }
 
 function localDateKey(d){const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`}
-function dateFromKey(v){const s=String(v||'').slice(0,10),m=s.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);return m?new Date(Number(m[1]),Number(m[2])-1,Number(m[3]),12):null}
+function dateFromKey(v){const s=String(v||'').slice(0,10),m=s.match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?new Date(Number(m[1]),Number(m[2])-1,Number(m[3]),12):null}
 function weekdayIndex(v){const s=String(v||'').toLocaleLowerCase('id-ID').trim();const map={minggu:0,ahad:0,senin:1,selasa:2,rabu:3,kamis:4,jumat:5,'jumat':5,sabtu:6};return map[s]??-1}
 function ordinalWeek(v){const m=String(v??'').match(/[1-5]/);return m?Number(m[0]):1}
 function nextPosyanduDate(p,from=new Date()){
