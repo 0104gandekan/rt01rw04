@@ -20,7 +20,7 @@ function defaultConfig(){return {
   PHOTO_KETUA_URL:'',PHOTO_SEKRETARIS_URL:'',PHOTO_BENDAHARA_URL:'',
   FINANCE_INCOME_CATEGORIES:'Iuran Warga\nKas Warga\nDonasi\nSewa Aset\nSumbangan\nLainnya',FINANCE_EXPENSE_CATEGORIES:'Listrik\nATK\nKegiatan\nPemeliharaan\nSosial\nKonsumsi\nLainnya',
   LETTER_ORG_NAME:'PENGURUS RT 01 RW 04',LETTER_ORG_SUBTITLE:'DUSUN II DESA PEGANDEKAN',LETTER_ADDRESS:'Kecamatan Kemangkon, Kabupaten Purbalingga, Jawa Tengah',LETTER_CITY:'Pegandekan',LETTER_NUMBER_PREFIX:'RT01/RW04',LETTER_FOOTER:'Dokumen diterbitkan oleh Pengurus RT 01 RW 04 Dusun II Pegandekan.',
-  REPORT_FINANCE_TITLE:'LAPORAN KEUANGAN BULANAN',REPORT_INVENTORY_TITLE:'LAPORAN INVENTARIS BULANAN',LETTER_LOGO_URL:'',SIGN_KETUA_URL:'',SIGN_BENDAHARA_URL:''
+  REPORT_FINANCE_TITLE:'LAPORAN KEUANGAN BULANAN',REPORT_INVENTORY_TITLE:'LAPORAN INVENTARIS BULANAN',LETTER_LOGO_URL:'',SIGN_KETUA_URL:'',SIGN_BENDAHARA_URL:'',SIGN_SEKRETARIS_URL:'',SIGN_SEKRETARIS_FILE_ID:''
 }}
 function defaultBundle(){return {ok:true,version:'6.1.2',config:defaultConfig(),finance:{pemasukan:0,pengeluaran:0,saldo:0},financeTransactions:[],rondaToday:{},rondaWeek:[],posyandu:[],kegiatan:[],assets:[],aduanTerbaru:[],pengumuman:[],documents:[],notifications:[],serverTime:new Date().toISOString()}}
 function isConfigured(){const c=g.RT_FIREBASE_CONFIG||{};return !!c.apiKey && !String(c.apiKey).includes('PASTE_') && !!c.projectId && !String(c.projectId).includes('PASTE_')}
