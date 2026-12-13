@@ -203,8 +203,7 @@ async function pdfLoan(id){
   const createdAt=nowIso(),issuer=currentProfile||{},verification={
     ID:verificationId,Nomor:nomor,Jenis:'Surat Pernyataan Peminjaman Aset',Tanggal:createdAt.slice(0,10),
     Status:'VALID',Pejabat:issuer.nama||issuer.Nama||issuer.displayName||'Pengurus RT/RW',
-    Jabatan:issuer.jabatan||issuer.role||'ADMIN',PdfHash:out.file.sha256||'',PdfUrl:out.file.webViewUrl||'',
-    DriveFileId:out.file.fileId||'',createdAt,createdBy:auth.currentUser.uid
+    Jabatan:issuer.jabatan||issuer.role||'ADMIN',PdfHash:out.file.sha256||'',createdAt
   };
   await db.collection('suratVerifikasi').doc(verificationId).set(verification);
   await db.collection('loans').doc(id).set({NomorSurat:nomor,PdfUrl:out.file.webViewUrl,DriveFileId:out.file.fileId||'',VerifikasiId:verificationId,PdfHash:out.file.sha256||'',updatedAt:createdAt},{merge:true});
@@ -217,8 +216,7 @@ async function pdfLetter(p){
   const verification={
     ID:verificationId,Nomor:nomor,Jenis:p.jenis||'SURAT KETERANGAN',Tanggal:p.tanggal||createdAt.slice(0,10),
     Status:'VALID',Pejabat:issuer.nama||issuer.Nama||issuer.displayName||'Pengurus RT/RW',
-    Jabatan:issuer.jabatan||issuer.role||'ADMIN',PdfHash:out.file.sha256||'',PdfUrl:out.file.webViewUrl||'',
-    DriveFileId:out.file.fileId||'',createdAt,createdBy:auth.currentUser.uid
+    Jabatan:issuer.jabatan||issuer.role||'ADMIN',PdfHash:out.file.sha256||'',createdAt
   };
   await db.collection('suratVerifikasi').doc(verificationId).set(verification);
   const id=randomId('SRT');
