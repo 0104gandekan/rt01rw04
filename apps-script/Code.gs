@@ -34,3 +34,4 @@ function respond_(body,o){
 }
 function json_(o){return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON)}
 function requireAdmin_(actor){if(!actor||!actor.active||!['ADMIN','SUPER_ADMIN'].includes(String(actor.role||'').toUpperCase()))throw new Error('Akses admin ditolak.');return actor}
+function requireReportApprover_(actor){if(!actor||!actor.active||!['ADMIN','SUPER_ADMIN','BENDAHARA','SEKRETARIS','KETUA_RW','KETUA_RT'].includes(String(actor.role||'').toUpperCase()))throw new Error('Akses persetujuan laporan ditolak.');return actor}
