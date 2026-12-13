@@ -193,8 +193,46 @@ async function loanStatus(id,status){
 }
 async function reportData(type,period){await requireAdmin();const [yy,mm]=String(period).split('-').map(Number),start=`${yy}-${String(mm).padStart(2,'0')}-01`,endDate=new Date(yy,mm,0),end=`${yy}-${String(mm).padStart(2,'0')}-${String(endDate.getDate()).padStart(2,'0')}`,periodLabel=new Date(yy,mm-1,1).toLocaleDateString('id-ID',{month:'long',year:'numeric'}),config=await settings();if(type==='FINANCE'){const all=await allRows('keuangan'),rows=all.filter(x=>normalizeDate(x.Tanggal).startsWith(period));const masuk=rows.filter(x=>String(x.Jenis).toUpperCase()==='MASUK').reduce((a,b)=>a+Number(b.Nominal||0),0),keluar=rows.filter(x=>String(x.Jenis).toUpperCase()==='KELUAR').reduce((a,b)=>a+Number(b.Nominal||0),0),before=all.filter(x=>normalizeDate(x.Tanggal)<start),saldoAwal=before.reduce((a,b)=>a+(String(b.Jenis).toUpperCase()==='MASUK'?1:-1)*Number(b.Nominal||0),0);return {ok:true,type:'FINANCE',period,periodLabel,start,end,config,summary:{saldoAwal,pemasukan:masuk,pengeluaran:keluar,saldoAkhir:saldoAwal+masuk-keluar},rows:sortDate(rows,'Tanggal')}}const rows=await allRows('assets');return {ok:true,type:'INVENTORY',period,periodLabel,start,end,config,summary:{jenis:rows.length,stok:rows.reduce((a,b)=>a+Number(b.Stok||0),0),tersedia:rows.reduce((a,b)=>a+Number(b.Tersedia||0),0),dipinjam:rows.reduce((a,b)=>a+Math.max(0,Number(b.Stok||0)-Number(b.Tersedia||0)),0)},rows}}
 async function generatePdf(kind,payload){await requireAdmin();const token=await idToken();if(!g.RTDriveApi)throw new Error('Drive API tidak tersedia');return RTDriveApi.post(kind,payload,token)}
-async function pdfLoan(id){const s=await db.collection('loans').doc(id).get();if(!s.exists)throw new Error('Peminjaman tidak ditemukan');const config=await settings(),loan=docRow(s),d=new Date(),roman=['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'][d.getMonth()],nomor=loan.NomorSurat||`${String(loan.ID||id).replace(/[^A-Za-z0-9-]/g,'')}/${config.LETTER_NUMBER_PREFIX||'RT01/RW04'}/${roman}/${d.getFullYear()}`;loan.NomorSurat=nomor;const out=await generatePdf('pdf.loan',{loan,config});await db.collection('loans').doc(id).set({NomorSurat:nomor,PdfUrl:out.file.webViewUrl,DriveFileId:out.file.fileId||'',updatedAt:nowIso()},{merge:true});return {ok:true,url:out.file.webViewUrl,nomor}}
-async function pdfLetter(p){const out=await generatePdf('pdf.letter',{letter:p,config:await settings()});const id=randomId('SRT');await db.collection('surat').doc(id).set({ID:id,Nomor:p.nomor||'',Jenis:p.jenis||'',Tanggal:p.tanggal||new Date().toISOString().slice(0,10),Nama:p.nama||'',Perihal:p.perihal||'',Isi:p.isi||'',Status:'FINAL',PdfUrl:out.file.webViewUrl,DriveFileId:out.file.fileId,createdAt:nowIso()});return {ok:true,url:out.file.webViewUrl}}
+async function pdfLoan(id){
+  const s=await db.collection('loans').doc(id).get();if(!s.exists)throw new Error('Peminjaman tidak ditemukan');
+  const config=await settings(),loan=docRow(s),d=new Date(),roman=['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'][d.getMonth()];
+  const nomor=loan.NomorSurat||`${String(loan.ID||id).replace(/[^A-Za-z0-9-]/g,'')}/${config.LETTER_NUMBER_PREFIX||'RT01/RW04'}/${roman}/${d.getFullYear()}`;
+  loan.NomorSurat=nomor;
+  const verificationId=secureVerificationId(),verifyUrl=verificationUrl(verificationId);
+  const out=await generatePdf('pdf.loan',{loan,config,verification:{id:verificationId,verifyUrl}});
+  const createdAt=nowIso(),issuer=currentProfile||{},verification={
+    ID:verificationId,Nomor:nomor,Jenis:'Surat Pernyataan Peminjaman Aset',Tanggal:createdAt.slice(0,10),
+    Status:'VALID',Pejabat:issuer.nama||issuer.Nama||issuer.displayName||'Pengurus RT/RW',
+    Jabatan:issuer.jabatan||issuer.role||'ADMIN',PdfHash:out.file.sha256||'',PdfUrl:out.file.webViewUrl||'',
+    DriveFileId:out.file.fileId||'',createdAt,createdBy:auth.currentUser.uid
+  };
+  await db.collection('suratVerifikasi').doc(verificationId).set(verification);
+  await db.collection('loans').doc(id).set({NomorSurat:nomor,PdfUrl:out.file.webViewUrl,DriveFileId:out.file.fileId||'',VerifikasiId:verificationId,PdfHash:out.file.sha256||'',updatedAt:createdAt},{merge:true});
+  return {ok:true,url:out.file.webViewUrl,nomor,verificationUrl:verifyUrl,verificationId};
+}
+async function pdfLetter(p){
+  const verificationId=secureVerificationId(),verifyUrl=verificationUrl(verificationId),config=await settings();
+  const out=await generatePdf('pdf.letter',{letter:p,config,verification:{id:verificationId,verifyUrl}});
+  const createdAt=nowIso(),issuer=currentProfile||{},nomor=p.nomor||'';
+  const verification={
+    ID:verificationId,Nomor:nomor,Jenis:p.jenis||'SURAT KETERANGAN',Tanggal:p.tanggal||createdAt.slice(0,10),
+    Status:'VALID',Pejabat:issuer.nama||issuer.Nama||issuer.displayName||'Pengurus RT/RW',
+    Jabatan:issuer.jabatan||issuer.role||'ADMIN',PdfHash:out.file.sha256||'',PdfUrl:out.file.webViewUrl||'',
+    DriveFileId:out.file.fileId||'',createdAt,createdBy:auth.currentUser.uid
+  };
+  await db.collection('suratVerifikasi').doc(verificationId).set(verification);
+  const id=randomId('SRT');
+  await db.collection('surat').doc(id).set({ID:id,Nomor:nomor,Jenis:p.jenis||'',Tanggal:p.tanggal||createdAt.slice(0,10),Nama:p.nama||'',Perihal:p.perihal||'',Isi:p.isi||'',Status:'FINAL',PdfUrl:out.file.webViewUrl,DriveFileId:out.file.fileId,VerifikasiId:verificationId,PdfHash:out.file.sha256||'',createdAt});
+  return {ok:true,url:out.file.webViewUrl,verificationUrl:verifyUrl,verificationId};
+}
+function secureVerificationId(){
+  if(!g.crypto?.getRandomValues)throw new Error('Browser tidak mendukung pembuat ID verifikasi yang aman.');
+  const bytes=new Uint8Array(24);g.crypto.getRandomValues(bytes);
+  return 'VRF-'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+}
+function verificationUrl(id){
+  const u=new URL('./verify.html',g.location.href);u.searchParams.set('id',id);return u.toString();
+}
 async function pdfReport(type,period){const data=await reportData(type,period),out=await generatePdf('pdf.report',{report:data,config:await settings()});const id=randomId('LAP');await db.collection('laporanBulanan').doc(id).set({ID:id,Tipe:type,Periode:period,PdfUrl:out.file.webViewUrl,DriveFileId:out.file.fileId,createdAt:nowIso()});return {ok:true,url:out.file.webViewUrl}}
 
 async function requestPushPermission(){
