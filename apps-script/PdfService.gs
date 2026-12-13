@@ -35,7 +35,20 @@ function generateLoanPdf_(p,actor){
     if(c.LETTER_FOOTER)body.appendParagraph(String(c.LETTER_FOOTER)).setFontSize(7).setForegroundColor('#777777').setAlignment(DocumentApp.HorizontalAlignment.CENTER);
   })}
 }
-function generateReportPdf_(p,actor){requireAdmin_(actor);const r=p.report||{},c=p.config||{},type=String(r.type||'FINANCE').toUpperCase(),title=type==='FINANCE'?(c.REPORT_FINANCE_TITLE||'LAPORAN KEUANGAN BULANAN'):(c.REPORT_INVENTORY_TITLE||'LAPORAN INVENTARIS BULANAN'),name=safeFileName_(title+'-'+(r.period||'')+'.pdf');return {ok:true,file:createPdfDoc_(name,'Laporan',function(body){appendHeader_(body,c);body.appendParagraph(title).setHeading(DocumentApp.ParagraphHeading.HEADING2).setAlignment(DocumentApp.HorizontalAlignment.CENTER);body.appendParagraph('Periode: '+(r.period||'-')).setAlignment(DocumentApp.HorizontalAlignment.CENTER);const s=r.summary||{};body.appendParagraph(Object.keys(s).map(k=>k+': '+formatReportValue_(s[k])).join(' | ')).setBold(true);const rows=r.rows||[];if(rows.length){const keys=Object.keys(rows[0]).filter(k=>!['updatedAt','createdAt','updatedBy'].includes(k)).slice(0,8),t=body.appendTable();const h=t.appendTableRow();keys.forEach(k=>h.appendTableCell(k));rows.forEach(x=>{const tr=t.appendTableRow();keys.forEach(k=>tr.appendTableCell(String(x[k]??'')))})}appendTwoSignsWithImages_(body,[{title:'Bendahara',name:c.BENDAHARA||'Bendahara',fileId:c.SIGN_BENDAHARA_FILE_ID,url:c.SIGN_BENDAHARA_URL},{title:'Ketua RT - Verifikasi Terakhir',name:c.KETUA_RT||'Ketua RT',fileId:c.SIGN_KETUA_FILE_ID,url:c.SIGN_KETUA_URL}]);appendVerificationBlock_(body,p.verification||{});if(c.LETTER_FOOTER)body.appendParagraph(String(c.LETTER_FOOTER)).setFontSize(7).setForegroundColor('#777777').setAlignment(DocumentApp.HorizontalAlignment.CENTER);})}}
+function generateReportPdf_(p,actor){
+  requireReportApprover_(actor);
+  const r=p.report||{},c=p.config||{},type=String(r.type||'FINANCE').toUpperCase(),title=type==='FINANCE'?(c.REPORT_FINANCE_TITLE||'LAPORAN KEUANGAN BULANAN'):(c.REPORT_INVENTORY_TITLE||'LAPORAN INVENTARIS BULANAN'),name=safeFileName_(title+'-'+(r.period||'')+'.pdf'),stages=type==='FINANCE'?['BENDAHARA','KETUA_RT']:['SEKRETARIS','KETUA_RW','KETUA_RT'],approvals=p.approvals||[];
+  const signerLabels={BENDAHARA:'Bendahara',SEKRETARIS:'Sekretaris',KETUA_RW:'Ketua RW',KETUA_RT:'Ketua RT - Verifikasi Terakhir'};
+  const signers=stages.map(role=>{const a=approvals.find(x=>String(x.role||'').toUpperCase()===role)||{};return {title:signerLabels[role],name:a.name||'Menunggu persetujuan',fileId:a.signatureFileId||'',url:a.signatureUrl||''}});
+  return {ok:true,file:createPdfDoc_(name,'Laporan',function(body){
+    appendHeader_(body,c);body.appendParagraph(title).setHeading(DocumentApp.ParagraphHeading.HEADING2).setAlignment(DocumentApp.HorizontalAlignment.CENTER);body.appendParagraph('Periode: '+(r.periodLabel||r.period||'-')).setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+    const s=r.summary||{};body.appendParagraph(Object.keys(s).map(k=>k+': '+formatReportValue_(s[k])).join(' | ')).setBold(true);
+    const rows=r.rows||[];if(rows.length){const keys=Object.keys(rows[0]).filter(k=>!['updatedAt','createdAt','updatedBy'].includes(k)).slice(0,8),t=body.appendTable(),h=t.appendTableRow();keys.forEach(k=>h.appendTableCell(k));rows.forEach(x=>{const tr=t.appendTableRow();keys.forEach(k=>tr.appendTableCell(String(x[k]??'')))})}
+    body.appendParagraph('STATUS DOKUMEN: '+String(p.status||'DRAFT')).setBold(true).setFontSize(9);if(p.nextApprover)body.appendParagraph('Menunggu persetujuan: '+(signerLabels[p.nextApprover]||p.nextApprover)).setFontSize(8);
+    if(signers.length===2)appendTwoSignsWithImages_(body,signers);else appendThreeSignsWithImages_(body,signers);
+    appendVerificationBlock_(body,p.verification||{});if(c.LETTER_FOOTER)body.appendParagraph(String(c.LETTER_FOOTER)).setFontSize(7).setForegroundColor('#777777').setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+  })};
+}
 function createPdfDoc_(fileName,category,build){
   const doc=DocumentApp.create(fileName.replace(/\.pdf$/i,'')),body=doc.getBody();
   build(body);doc.saveAndClose();
