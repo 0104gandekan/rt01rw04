@@ -11,7 +11,7 @@ function generateLetterPdf_(p,actor){
     appendIdentity_(body,x);
     if(x.perihal)body.appendParagraph('Perihal: '+x.perihal).setBold(true);
     body.appendParagraph(String(x.isi||x.keperluan||'')).setLineSpacing(1.35);
-    appendClosing_(body,c,x.nama||'Pemohon');
+    appendLetterSignatures_(body,c,x);
     appendVerificationBlock_(body,v);
   });
   return {ok:true,file:file};
@@ -66,6 +66,26 @@ function appendClosing_(body,c,nama){
     {title:'Pemohon / Pihak Terkait',name:nama||'Pemohon'},
     {title:'Ketua RT',name:c.KETUA_RT||'Ketua RT',fileId:c.SIGN_KETUA_FILE_ID,url:c.SIGN_KETUA_URL}
   ]);
+}
+function appendLetterSignatures_(body,c,x){
+  const type=String(x.jenis||'').toLowerCase(),structured=type.startsWith('surat pengantar')||type.startsWith('surat keterangan');
+  if(structured){
+    appendFourSignsWithImages_(body,[
+      {title:'Pemohon',name:x.nama||'Pemohon'},
+      {title:'Sekretaris',name:c.SEKRETARIS||'Sekretaris',fileId:c.SIGN_SEKRETARIS_FILE_ID,url:c.SIGN_SEKRETARIS_URL},
+      {title:'Ketua RT - Verifikasi Terakhir',name:c.KETUA_RT||'Ketua RT',fileId:c.SIGN_KETUA_FILE_ID,url:c.SIGN_KETUA_URL},
+      {title:'Mengetahui, Ketua RW',name:c.KETUA_RW||'Ketua RW'}
+    ]);
+  }else{
+    appendTwoSignsWithImages_(body,[
+      {title:'Sekretaris',name:c.SEKRETARIS||'Sekretaris',fileId:c.SIGN_SEKRETARIS_FILE_ID,url:c.SIGN_SEKRETARIS_URL},
+      {title:'Ketua RT - Verifikasi Terakhir',name:c.KETUA_RT||'Ketua RT',fileId:c.SIGN_KETUA_FILE_ID,url:c.SIGN_KETUA_URL}
+    ]);
+  }
+}
+function appendFourSignsWithImages_(body,sigs){
+  const t=body.appendTable(),r1=t.appendTableRow(),r2=t.appendTableRow(),r3=t.appendTableRow();t.setBorderWidth(0);
+  sigs.forEach(s=>{r1.appendTableCell(String(s.title||'')).setFontSize(7);const cell=r2.appendTableCell();const blob=imageBlob_(s.fileId,s.url);if(blob){try{cell.appendImage(blob).setWidth(58).setHeight(34)}catch(e){cell.appendParagraph('\\n\\n')}}else cell.appendParagraph('\\n\\n');r3.appendTableCell(String(s.name||'')).setBold(true).setFontSize(8)});
 }
 function appendTwoSignsWithImages_(body,sigs){
   const t=body.appendTable(),r1=t.appendTableRow(),r2=t.appendTableRow(),r3=t.appendTableRow();t.setBorderWidth(0);
