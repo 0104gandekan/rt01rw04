@@ -1,4 +1,21 @@
-function generateLetterPdf_(p,actor){requireAdmin_(actor);const x=p.letter||{},c=p.config||{},name=safeFileName_((x.jenis||'Surat')+'-'+(x.nama||'Warga')+'-'+Date.now()+'.pdf');return {ok:true,file:createPdfDoc_(name,'Surat',function(body){appendHeader_(body,c);body.appendParagraph(String(x.jenis||'SURAT KETERANGAN').toUpperCase()).setHeading(DocumentApp.ParagraphHeading.HEADING2).setAlignment(DocumentApp.HorizontalAlignment.CENTER);if(x.nomor)body.appendParagraph('Nomor: '+x.nomor).setAlignment(DocumentApp.HorizontalAlignment.CENTER);body.appendParagraph('');appendIdentity_(body,x);if(x.perihal)body.appendParagraph('Perihal: '+x.perihal).setBold(true);body.appendParagraph(String(x.isi||x.keperluan||'')).setLineSpacing(1.35);appendClosing_(body,c,x.nama||'Pemohon');})}}
+function generateLetterPdf_(p,actor){
+  requireAdmin_(actor);
+  const x=p.letter||{},c=p.config||{},v=p.verification||{};
+  if(!v.id||!v.verifyUrl)throw new Error('Data QR pengesahan surat tidak lengkap.');
+  const name=safeFileName_((x.jenis||'Surat')+'-'+(x.nama||'Warga')+'-'+Date.now()+'.pdf');
+  const file=createPdfDoc_(name,'Surat',function(body){
+    appendHeader_(body,c);
+    body.appendParagraph(String(x.jenis||'SURAT KETERANGAN').toUpperCase()).setHeading(DocumentApp.ParagraphHeading.HEADING2).setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+    if(x.nomor)body.appendParagraph('Nomor: '+x.nomor).setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+    body.appendParagraph('');
+    appendIdentity_(body,x);
+    if(x.perihal)body.appendParagraph('Perihal: '+x.perihal).setBold(true);
+    body.appendParagraph(String(x.isi||x.keperluan||'')).setLineSpacing(1.35);
+    appendClosing_(body,c,x.nama||'Pemohon');
+    appendVerificationBlock_(body,v);
+  });
+  return {ok:true,file:file};
+}
 function generateLoanPdf_(p,actor){
   requireAdmin_(actor);const x=p.loan||{},c=p.config||{},items=loanItems_(x),name=safeFileName_('Pernyataan-Peminjaman-'+(x.Nama||'Warga')+'-'+Date.now()+'.pdf');
   return {ok:true,file:createPdfDoc_(name,'Surat',function(body){
@@ -14,11 +31,20 @@ function generateLoanPdf_(p,actor){
     body.appendParagraph('Pernyataan ini dibuat dengan sadar dan tanpa paksaan untuk dipatuhi sebagaimana mestinya.').setLineSpacing(1.35);
     body.appendParagraph((c.LETTER_CITY||'Pegandekan')+', '+Utilities.formatDate(new Date(),Session.getScriptTimeZone()||'Asia/Jakarta','dd MMMM yyyy')).setFontSize(9).setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
     appendThreeSignsWithImages_(body,[{title:'Peminjam Aset',name:x.Nama||'Peminjam',fileId:x.TandaTanganPeminjamFileId,url:x.TandaTanganPeminjamUrl},{title:'Bendahara',name:c.BENDAHARA||'Bendahara',fileId:c.SIGN_BENDAHARA_FILE_ID,url:c.SIGN_BENDAHARA_URL},{title:'Ketua '+(c.RT_NAME||'RT 01 RW 04'),name:c.KETUA_RT||'Ketua RT',fileId:c.SIGN_KETUA_FILE_ID,url:c.SIGN_KETUA_URL}]);
+    appendVerificationBlock_(body,p.verification||{});
     if(c.LETTER_FOOTER)body.appendParagraph(String(c.LETTER_FOOTER)).setFontSize(7).setForegroundColor('#777777').setAlignment(DocumentApp.HorizontalAlignment.CENTER);
   })}
 }
 function generateReportPdf_(p,actor){requireAdmin_(actor);const r=p.report||{},c=p.config||{},type=String(r.type||'FINANCE').toUpperCase(),title=type==='FINANCE'?(c.REPORT_FINANCE_TITLE||'LAPORAN KEUANGAN BULANAN'):(c.REPORT_INVENTORY_TITLE||'LAPORAN INVENTARIS BULANAN'),name=safeFileName_(title+'-'+(r.period||'')+'.pdf');return {ok:true,file:createPdfDoc_(name,'Laporan',function(body){appendHeader_(body,c);body.appendParagraph(title).setHeading(DocumentApp.ParagraphHeading.HEADING2).setAlignment(DocumentApp.HorizontalAlignment.CENTER);body.appendParagraph('Periode: '+(r.period||'-')).setAlignment(DocumentApp.HorizontalAlignment.CENTER);const s=r.summary||{};body.appendParagraph(Object.keys(s).map(k=>k+': '+formatReportValue_(s[k])).join(' | ')).setBold(true);const rows=r.rows||[];if(rows.length){const keys=Object.keys(rows[0]).filter(k=>!['updatedAt','createdAt','updatedBy'].includes(k)).slice(0,8),t=body.appendTable();const h=t.appendTableRow();keys.forEach(k=>h.appendTableCell(k));rows.forEach(x=>{const tr=t.appendTableRow();keys.forEach(k=>tr.appendTableCell(String(x[k]??'')))})}appendTwoSigns_(body,c.BENDAHARA||'Bendahara',c.KETUA_RT||'Ketua RT');})}}
-function createPdfDoc_(fileName,category,build){const doc=DocumentApp.create(fileName.replace(/\.pdf$/i,'')),body=doc.getBody();build(body);doc.saveAndClose();const src=DriveApp.getFileById(doc.getId()),blob=src.getAs(MimeType.PDF).setName(fileName),root=ensureRootFolder_(),cat=ensureChildFolder_(root,category),d=new Date(),year=ensureChildFolder_(cat,String(d.getFullYear())),month=ensureChildFolder_(year,String(d.getMonth()+1).padStart(2,'0')),pdf=month.createFile(blob);src.setTrashed(true);return fileInfo_(pdf,false)}
+function createPdfDoc_(fileName,category,build){
+  const doc=DocumentApp.create(fileName.replace(/\.pdf$/i,'')),body=doc.getBody();
+  build(body);doc.saveAndClose();
+  const src=DriveApp.getFileById(doc.getId()),blob=src.getAs(MimeType.PDF).setName(fileName);
+  const sha256=sha256Hex_(blob.getBytes()),root=ensureRootFolder_(),cat=ensureChildFolder_(root,category),d=new Date();
+  const year=ensureChildFolder_(cat,String(d.getFullYear())),month=ensureChildFolder_(year,String(d.getMonth()+1).padStart(2,'0')),pdf=month.createFile(blob);
+  src.setTrashed(true);
+  const info=fileInfo_(pdf,false);info.sha256=sha256;return info;
+}
 function appendHeader_(body,c){
   const t=body.appendTable(),row=t.appendTableRow(),left=row.appendTableCell(),mid=row.appendTableCell(),right=row.appendTableCell();t.setBorderWidth(0);
   const logo=imageBlob_(c.LETTER_LOGO_FILE_ID,c.LETTER_LOGO_URL);if(logo){try{left.appendImage(logo).setWidth(58).setHeight(58)}catch(e){}}
@@ -34,7 +60,35 @@ function imageBlob_(fileId,url){const id=fileId||driveIdFromUrl_(url);if(id){try
 function appendThreeSignsWithImages_(body,sigs){const t=body.appendTable(),r1=t.appendTableRow(),r2=t.appendTableRow(),r3=t.appendTableRow();t.setBorderWidth(0);sigs.forEach(s=>{r1.appendTableCell(String(s.title||''));const cell=r2.appendTableCell();const blob=imageBlob_(s.fileId,s.url);if(blob){try{cell.appendImage(blob).setWidth(95).setHeight(52)}catch(e){cell.appendParagraph('\n\n')}}else cell.appendParagraph('\n\n');r3.appendTableCell(String(s.name||''))})}
 
 function appendIdentity_(body,x){const rows=[['Nama Lengkap',x.nama||x.Nama],['Tempat/Tgl Lahir',x.tempatTanggalLahir||x.TempatTanggalLahir],['Jenis Kelamin',x.jenisKelamin||x.JenisKelamin],['Agama',x.agama||x.Agama],['NIK',x.nik||x.NIK],['Alamat',x.alamat||x.Alamat],['Keperluan',x.keperluan||x.Keperluan]].filter(r=>r[1]);if(!rows.length)return;const t=body.appendTable();rows.forEach(r=>{const tr=t.appendTableRow();tr.appendTableCell(r[0]);tr.appendTableCell(': '+r[1])})}
-function appendClosing_(body,c,nama){body.appendParagraph('Demikian surat ini dibuat untuk dipergunakan sebagaimana mestinya.').setLineSpacing(1.35);appendTwoSigns_(body,nama||'Pemohon',c.KETUA_RT||'Ketua RT')}
+function appendClosing_(body,c,nama){
+  body.appendParagraph('Demikian surat ini dibuat untuk dipergunakan sebagaimana mestinya.').setLineSpacing(1.35);
+  appendTwoSignsWithImages_(body,[
+    {title:'Pemohon / Pihak Terkait',name:nama||'Pemohon'},
+    {title:'Ketua RT',name:c.KETUA_RT||'Ketua RT',fileId:c.SIGN_KETUA_FILE_ID,url:c.SIGN_KETUA_URL}
+  ]);
+}
+function appendTwoSignsWithImages_(body,sigs){
+  const t=body.appendTable(),r1=t.appendTableRow(),r2=t.appendTableRow(),r3=t.appendTableRow();t.setBorderWidth(0);
+  sigs.forEach(s=>{r1.appendTableCell(String(s.title||''));const cell=r2.appendTableCell();const blob=imageBlob_(s.fileId,s.url);if(blob){try{cell.appendImage(blob).setWidth(95).setHeight(52)}catch(e){cell.appendParagraph('\\n\\n')}}else cell.appendParagraph('\\n\\n');r3.appendTableCell(String(s.name||''))});
+}
+function appendVerificationBlock_(body,v){
+  const id=String(v.id||''),url=String(v.verifyUrl||'');
+  if(!id||!/^https:\/\//i.test(url))throw new Error('QR pengesahan harus memiliki ID dan URL HTTPS.');
+  const qrUrl='https://quickchart.io/qr?size=180&margin=1&text='+encodeURIComponent(url);
+  const response=UrlFetchApp.fetch(qrUrl,{muteHttpExceptions:true,followRedirects:true});
+  if(response.getResponseCode()!==200)throw new Error('QR pengesahan gagal dibuat. PDF tidak diterbitkan.');
+  const blob=Utilities.newBlob(response.getContent(),'image/png','qr-pengesahan.png');
+  body.appendParagraph('PENGESAHAN & VERIFIKASI DOKUMEN').setBold(true).setFontSize(9);
+  const table=body.appendTable(),row=table.appendTableRow(),left=row.appendTableCell(),right=row.appendTableCell();table.setBorderWidth(0);
+  left.appendImage(blob).setWidth(92).setHeight(92);
+  right.appendParagraph('Pindai QR untuk memeriksa status dan keaslian surat.').setBold(true).setFontSize(8);
+  right.appendParagraph('ID Verifikasi: '+id).setFontSize(7);
+  right.appendParagraph(url).setFontSize(6);
+  body.appendParagraph('Sidik digital SHA-256 tersedia pada halaman verifikasi.').setFontSize(7).setForegroundColor('#666666');
+}
+function sha256Hex_(bytes){
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(b=>('0'+((b+256)%256).toString(16)).slice(-2)).join('');
+}
 function appendTwoSigns_(body,a,b){const t=body.appendTable([['Pemohon / Pihak Terkait','Ketua RT'],['\n\n\n'+a,'\n\n\n'+b]]);t.setBorderWidth(0)}
 function appendThreeSigns_(body,a,b,c){const t=body.appendTable([['Peminjam Aset','Bendahara','Ketua RT'],['\n\n\n'+a,'\n\n\n'+b,'\n\n\n'+c]]);t.setBorderWidth(0)}
 function formatReportValue_(v){if(typeof v==='number')return 'Rp '+v.toLocaleString('id-ID');return String(v??'')}
