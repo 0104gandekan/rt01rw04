@@ -473,16 +473,15 @@ function scheduledRondaRows(){
  const names=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
  const roster=new Map();
  source.forEach(x=>{
-  const d=dateFromKey(x.Tanggal),day=weekdayIndex(x.Hari)|| (x.Hari==='Minggu'?0:-1);
-  const key=day>=0?day:(d?d.getDay():-1);
+  const d=dateFromKey(x.Tanggal),parsedDay=weekdayIndex(x.Hari);
+  const key=parsedDay>=0?parsedDay:(d?d.getDay():-1);
   if(key>=0&&!roster.has(key))roster.set(key,x);
  });
  const out=[];
  for(let i=0;i<14;i++){
   const date=new Date(base);date.setDate(base.getDate()+i);
-  const day=date.getDay(),shift=roster.get(day)||(i===0&&todayData.Petugas?.length?todayData:null);
-  if(!shift)continue;
-  out.push({...shift,Hari:names[day],Tanggal:localDateKey(date),_date:date,_isToday:i===0});
+  const day=date.getDay(),shift=roster.get(day)||(i===0&&todayData.Petugas?.length?todayData:{});
+  out.push({...shift,Hari:names[day],Tanggal:localDateKey(date),_date:date,_isToday:i===0,Petugas:shift.Petugas||[]});
  }
  return out;
 }
