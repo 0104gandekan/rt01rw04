@@ -85,11 +85,11 @@ function appendLetterSignatures_(body,c,x){
 }
 function appendFourSignsWithImages_(body,sigs){
   const t=body.appendTable(),r1=t.appendTableRow(),r2=t.appendTableRow(),r3=t.appendTableRow();t.setBorderWidth(0);
-  sigs.forEach(s=>{r1.appendTableCell().appendParagraph(String(s.title||'')).setFontSize(7);const cell=r2.appendTableCell();const blob=imageBlob_(s.fileId,s.url);if(blob){try{cell.appendImage(blob).setWidth(58).setHeight(34)}catch(e){cell.appendParagraph('\\n\\n')}}else cell.appendParagraph('\\n\\n');r3.appendTableCell().appendParagraph(String(s.name||'')).setBold(true).setFontSize(8)});
+  sigs.forEach(s=>{r1.appendTableCell().appendParagraph(String(s.title||'')).setFontSize(7);const cell=r2.appendTableCell();const blob=imageBlob_(s.fileId,s.url);if(blob){try{cell.appendImage(blob).setWidth(58).setHeight(34)}catch(e){cell.appendParagraph('\n\n')}}else cell.appendParagraph('\n\n');r3.appendTableCell().appendParagraph(String(s.name||'')).setBold(true).setFontSize(8)});
 }
 function appendTwoSignsWithImages_(body,sigs){
   const t=body.appendTable(),r1=t.appendTableRow(),r2=t.appendTableRow(),r3=t.appendTableRow();t.setBorderWidth(0);
-  sigs.forEach(s=>{r1.appendTableCell(String(s.title||''));const cell=r2.appendTableCell();const blob=imageBlob_(s.fileId,s.url);if(blob){try{cell.appendImage(blob).setWidth(95).setHeight(52)}catch(e){cell.appendParagraph('\\n\\n')}}else cell.appendParagraph('\\n\\n');r3.appendTableCell(String(s.name||''))});
+  sigs.forEach(s=>{r1.appendTableCell(String(s.title||''));const cell=r2.appendTableCell();const blob=imageBlob_(s.fileId,s.url);if(blob){try{cell.appendImage(blob).setWidth(95).setHeight(52)}catch(e){cell.appendParagraph('\n\n')}}else cell.appendParagraph('\n\n');r3.appendTableCell(String(s.name||''))});
 }
 function appendVerificationBlock_(body,v){
   const id=String(v.id||''),url=String(v.verifyUrl||'');
