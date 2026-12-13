@@ -89,6 +89,8 @@
     .petugas-list{display:grid;gap:4px;margin:8px 0}.petugas-row{display:flex;gap:8px;align-items:center;font-size:12px;font-weight:600}.num{width:19px;height:19px;border-radius:50%;background:#17a765;display:grid;place-items:center;font-size:10px}
     .action-row{display:flex;gap:9px;margin-top:14px}.btn{border:0;border-radius:12px;padding:10px 14px;font-weight:700}.btn-green{background:#17a765;color:white;flex:1}.btn-blue{background:#1768d5;color:white}.btn-light{background:#edf2f7;color:#203047}
     .horizontal-cards{display:flex;gap:10px;overflow:auto;padding:0 12px 14px;scroll-snap-type:x mandatory}.horizontal-cards::-webkit-scrollbar{display:none}
+.schedule-slider-wrap{display:flex;align-items:center;gap:5px;padding:0 8px 10px;min-width:0}.schedule-slider{flex:1;min-width:0;scroll-behavior:smooth;overscroll-behavior-x:contain;scrollbar-width:none}.schedule-slider::-webkit-scrollbar{display:none}.schedule-arrow{width:28px;height:34px;flex:0 0 28px;border:0;border-radius:10px;background:#eef5f3;color:#08775e;display:grid;place-items:center}.ronda-horizontal{display:flex;gap:10px;overflow:auto;scroll-snap-type:x mandatory;scrollbar-width:none;flex:1;min-width:0;padding:0 2px 10px}.ronda-horizontal::-webkit-scrollbar{display:none}.ronda-card-mini{flex:0 0 100%;min-width:0;scroll-snap-align:start}.horizontal-cards.schedule-slider{padding:0 2px 10px}.horizontal-cards.schedule-slider .pos-card{flex:0 0 100%;min-width:0;min-height:360px}.pos-date-chip{display:flex;align-items:center;gap:6px;flex-wrap:wrap;border-radius:10px;background:#f0f7f4;color:#08775e;padding:8px;font-size:11px;font-weight:700;margin-bottom:10px}.pos-date-chip b{margin-left:auto;font-size:9px;background:#d7f4e5;padding:4px 7px;border-radius:20px}.pos-date-chip.today{background:#e4f8ee}.ronda-swipe-hint{text-align:center;padding:0 8px 12px;font-size:9px;color:#98a2b3;display:flex;justify-content:center;gap:8px;align-items:center}
+
     .pos-card{flex:0 0 84%;scroll-snap-align:start;border:1px solid #dfe6ee;border-radius:18px;overflow:hidden;background:#fff;display:flex;flex-direction:column;min-height:330px}
     .pos-top{padding:14px;color:#fff;font-weight:800;font-size:18px;min-height:68px}.pos-body{padding:12px;display:flex;flex-direction:column;flex:1}.pos-body h4{margin:0 0 8px}.pos-body p{font-size:12px;line-height:1.45;margin:5px 0}.service-list{padding:0;margin:9px 0 0;list-style:none;flex:1}.service-list li{font-size:12px;margin:7px 0;display:flex;gap:7px}.service-list i{color:#0a9b64}.pos-footer{margin-top:auto;padding-top:9px;border-top:1px solid #edf1f5;display:flex;align-items:center;justify-content:space-between;font-size:9px;color:#667085}.pos-footer strong{color:#08775e;font-size:9px}.pos-img{display:none!important}
     .prayer-card{padding:14px}.prayer-hero{aspect-ratio:4/3;border-radius:18px;background-size:cover;background-position:center;position:relative;color:#fff;overflow:hidden}.prayer-hero:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(2,24,44,.25),rgba(2,24,44,.65))}.prayer-overlay{position:absolute;z-index:1;inset:0;padding:14px;display:flex;justify-content:space-between;align-items:flex-start}.clock-big{font-size:30px;font-weight:800}.prayer-date{text-align:right;font-size:11px;font-weight:700}
@@ -448,19 +450,36 @@ function quickMenu(){
   return `<div class="quick-grid">${items.map(x=>`<button class="quick-item" onclick="go('${x[0]}')"><div class="quick-icon ${x[3]}"><i class="fa-solid ${x[1]}"></i></div><span>${x[2]}</span></button>`).join('')}</div>`;
 }
 
-function rondaFeature(r){
-  r=r||{};
-  const cfg=state.data.config||{};
-  const all=[...(state.data.rondaWeek||[])];
-  const today=normalizeDate(todayStr());
-  let rows=[];
-  const todayRow=all.find(x=>normalizeDate(x.Tanggal)===today);
-  if(todayRow) rows.push(todayRow);
-  all.forEach(x=>{if(!rows.some(y=>String(y.ID)===String(x.ID)))rows.push(x)});
-  if(!rows.length && r) rows=[r];
-  rows=rows.slice(0,7);
-  return `<div class="ronda-home-section"><div class="section-head"><div><div class="section-kicker">Keamanan Lingkungan</div><div class="section-head-title"><div class="head-icon"><i class="fa-solid fa-shield-halved"></i></div><div><h3>Jadwal Ronda</h3><div class="section-sub">Geser untuk melihat jadwal jaga berikutnya</div></div></div></div><button class="link-btn" onclick="go('ronda')">Lihat Semua</button></div><div class="ronda-horizontal">${rows.length?rows.map((x,i)=>rondaMiniCard(x,r,cfg,i)).join(''):emptyState('fa-calendar-xmark','Belum ada jadwal ronda','Jadwal akan tampil setelah ditambahkan admin.')}</div><div class="ronda-swipe-hint"><i class="fa-solid fa-arrow-left-long"></i><span>Geser kartu ke samping</span><i class="fa-solid fa-arrow-right-long"></i></div></div>`;
+function localDateKey(d){const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`}
+function dateFromKey(v){const s=String(v||'').slice(0,10),m=s.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);return m?new Date(Number(m[1]),Number(m[2])-1,Number(m[3]),12):null}
+function weekdayIndex(v){const s=String(v||'').toLocaleLowerCase('id-ID').trim();const map={minggu:0,ahad:0,senin:1,selasa:2,rabu:3,kamis:4,jumat:5,'jumat':5,sabtu:6};return map[s]??-1}
+function ordinalWeek(v){const m=String(v??'').match(/[1-5]/);return m?Number(m[0]):1}
+function nextPosyanduDate(p,from=new Date()){
+ const explicit=dateFromKey(p.Tanggal||p.TanggalPelaksanaan||p.TanggalJadwal);if(explicit)return explicit>=new Date(from.getFullYear(),from.getMonth(),from.getDate(),0)?explicit:null;
+ const target=weekdayIndex(p.Hari);if(target<0)return null;
+ const ordinal=ordinalWeek(p.MingguKe),base=new Date(from.getFullYear(),from.getMonth(),from.getDate(),12);
+ for(let monthOffset=0;monthOffset<14;monthOffset++){
+  const first=new Date(base.getFullYear(),base.getMonth()+monthOffset,1,12),offset=(target-first.getDay()+7)%7;
+  const d=new Date(first.getFullYear(),first.getMonth(),1+offset+7*(ordinal-1),12);
+  if(d.getMonth()===first.getMonth() && d>=base)return d;
+ }
+ return null;
 }
+function scheduleDateLabel(d){return d?d.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'}):'Tanggal belum ditentukan'}
+function scheduledRondaRows(){
+ const today=new Date();today.setHours(0,0,0,0);
+ return (state.data.rondaWeek||[]).map(x=>({...x,_date:dateFromKey(x.Tanggal)})).filter(x=>x._date&&x._date>=today).sort((a,b)=>a._date-b._date).slice(0,7);
+}
+function scheduledPosyanduRows(){
+ const today=new Date();today.setHours(0,0,0,0);
+ return (state.data.posyandu||[]).map(p=>({...p,_nextDate:nextPosyanduDate(p,today)})).filter(p=>p._nextDate).sort((a,b)=>a._nextDate-b._nextDate);
+}
+function rondaFeature(r){
+ const cfg=state.data.config||{},rows=scheduledRondaRows();
+ const list=rows.length?rows:(r&&r.Tanggal?[{...r,_date:dateFromKey(r.Tanggal)}]:[]);
+ return `<div class="ronda-home-section"><div class="section-head"><div><div class="section-kicker">Keamanan Lingkungan</div><div class="section-head-title"><div class="head-icon"><i class="fa-solid fa-shield-halved"></i></div><div><h3>Jadwal Ronda</h3><div class="section-sub">Jadwal mulai hari ini dan giliran berikutnya</div></div></div></div><button class="link-btn" onclick="go('ronda')">Lihat Semua</button></div><div class="schedule-slider-wrap"><button class="schedule-arrow" aria-label="Jadwal sebelumnya" onclick="slideSchedule(this,-1)"><i class="fa-solid fa-chevron-left"></i></button><div class="ronda-horizontal schedule-slider" id="rondaHomeSlider">${list.length?list.map((x,i)=>rondaMiniCard(x,r,cfg,i)).join(''):emptyState('fa-calendar-xmark','Belum ada jadwal ronda mendatang','Jadwal akan tampil setelah ditambahkan admin.')}</div><button class="schedule-arrow" aria-label="Jadwal berikutnya" onclick="slideSchedule(this,1)"><i class="fa-solid fa-chevron-right"></i></button></div><div class="ronda-swipe-hint"><i class="fa-solid fa-arrow-left-long"></i><span>Geser untuk melihat giliran berikutnya</span><i class="fa-solid fa-arrow-right-long"></i></div></div>`;
+}
+function slideSchedule(button,direction){const slider=button.parentElement.querySelector('.schedule-slider');if(slider)slider.scrollBy({left:direction*slider.clientWidth,behavior:'smooth'})}
 
 function rondaMiniCard(x,todayData,cfg,index){
   const isToday=normalizeDate(x.Tanggal)===normalizeDate(todayStr());
@@ -473,15 +492,15 @@ function rondaMiniCard(x,todayData,cfg,index){
 }
 
 function homePosyandu(){
-  const rows=(state.data.posyandu||[]).slice(0,4);
-  return `<div class="home-section"><div class="section-head"><div><div class="section-kicker">Layanan Kesehatan Warga</div><div class="section-head-title"><div class="head-icon"><i class="fa-solid fa-kit-medical"></i></div><div><h3>Jadwal Posyandu</h3><div class="section-sub">Balita, Remaja, Lansia & Imunisasi</div></div></div></div><button class="link-btn" onclick="go('posyandu')">Lihat Semua</button></div><div class="horizontal-cards">${rows.length?rows.map(posCard).join(''):emptyState('fa-kit-medical','Belum ada jadwal Posyandu','Jadwal akan tampil setelah ditambahkan admin.')}</div><div class="ronda-swipe-hint"><i class="fa-solid fa-arrow-left-long"></i><span>Geser kartu ke samping</span><i class="fa-solid fa-arrow-right-long"></i></div></div>`;
+ const rows=scheduledPosyanduRows();
+ return `<div class="home-section"><div class="section-head"><div><div class="section-kicker">Layanan Kesehatan Warga</div><div class="section-head-title"><div class="head-icon"><i class="fa-solid fa-kit-medical"></i></div><div><h3>Jadwal Posyandu</h3><div class="section-sub">Urut dari jadwal terdekat mulai hari ini</div></div></div></div><button class="link-btn" onclick="go('posyandu')">Lihat Semua</button></div><div class="schedule-slider-wrap"><button class="schedule-arrow" aria-label="Jadwal sebelumnya" onclick="slideSchedule(this,-1)"><i class="fa-solid fa-chevron-left"></i></button><div class="horizontal-cards schedule-slider" id="posyanduHomeSlider">${rows.length?rows.map(posCard).join(''):emptyState('fa-kit-medical','Belum ada jadwal Posyandu mendatang','Periksa hari dan minggu pelaksanaan pada data Posyandu.')}</div><button class="schedule-arrow" aria-label="Jadwal berikutnya" onclick="slideSchedule(this,1)"><i class="fa-solid fa-chevron-right"></i></button></div><div class="ronda-swipe-hint"><i class="fa-solid fa-arrow-left-long"></i><span>Geser untuk melihat jadwal berikutnya</span><i class="fa-solid fa-arrow-right-long"></i></div></div>`;
 }
 
 function posCard(p){
-  const colors={BALITA:'#13945d',REMAJA:'#1682e6',LANSIA:'#16945c',IMUNISASI:'#ee8500'};
-  const c=colors[String(p.Jenis).toUpperCase()]||'#08775e';
-  const services=parseJson(p.LayananJson,[]);
-  return `<article class="pos-card"><div class="pos-top" style="background:${c}">${esc(p.Judul)}<div style="font-size:10px;margin-top:5px;opacity:.92">${esc(p.KelompokUsia)}</div></div><div class="pos-body"><h4>${esc(p.Hari)} • ${esc(p.MingguKe)}</h4><p><i class="fa-regular fa-clock"></i> <b>${esc(p.Jam)}</b><br><i class="fa-solid fa-location-dot"></i> ${esc(p.Lokasi)}</p><b style="font-size:10px">Layanan Kesehatan:</b><ul class="service-list">${services.map(s=>`<li><i class="fa-solid fa-circle-check"></i>${esc(s)}</li>`).join('')}</ul><div class="pos-footer"><span><i class="fa-solid fa-calendar-check"></i> Pelayanan rutin</span><strong>${esc(String(p.Jenis||'Posyandu').toUpperCase())}</strong></div></div></article>`;
+ const colors={BALITA:'#13945d',REMAJA:'#1682e6',LANSIA:'#16945c',IMUNISASI:'#ee8500'},color=colors[String(p.Jenis).toUpperCase()]||'#08775e';
+ const services=parseJson(p.LayananJson,[]),date=p._nextDate||nextPosyanduDate(p);
+ const today=new Date();today.setHours(0,0,0,0);const isToday=date&&date.getTime()===today.getTime();
+ return `<article class="pos-card"><div class="pos-top" style="background:${color}"><div>${esc(p.Judul||'Posyandu')}</div><div style="font-size:10px;margin-top:5px;opacity:.92">${esc(p.KelompokUsia||p.Jenis||'')}</div></div><div class="pos-body"><div class="pos-date-chip ${isToday?'today':''}"><i class="fa-solid fa-calendar-day"></i><span>${date?scheduleDateLabel(date):'Jadwal belum ditentukan'}</span>${isToday?'<b>HARI INI</b>':''}</div><h4>${esc(p.Hari||'')} ${p.MingguKe?'• '+esc(p.MingguKe):''}</h4><p><i class="fa-regular fa-clock"></i> <b>${esc(p.Jam||'Waktu belum ditentukan')}</b><br><i class="fa-solid fa-location-dot"></i> ${esc(p.Lokasi||'Lokasi belum ditentukan')}</p><b style="font-size:10px">Layanan Kesehatan:</b><ul class="service-list">${services.map(s=>`<li><i class="fa-solid fa-circle-check"></i>${esc(s)}</li>`).join('')}</ul><div class="pos-footer"><span><i class="fa-solid fa-calendar-check"></i> Pelayanan rutin</span><strong>${esc(String(p.Jenis||'Posyandu').toUpperCase())}</strong></div></div></article>`;
 }
 
 function homePrayerPreview(){
@@ -808,8 +827,8 @@ async function submitFeedbackForm(e){e.preventDefault();const fd=new FormData(e.
 function filterAdminTable(q){q=String(q||'').toLowerCase().trim();document.querySelectorAll('.admin-table tbody tr').forEach(tr=>tr.style.display=!q||tr.textContent.toLowerCase().includes(q)?'':'none')}
 
 function rondaWeekView(){
-  const rows=state.data.rondaWeek||[], today=normalizeDate(todayStr());
-  return `<div class="detail-hero"><h3><i class="fa-solid fa-shield-halved"></i> Ronda Mingguan</h3><p>Jadwal jaga lingkungan RT 01 RW 04. Hari aktif diberi penanda khusus. Jumlah petugas per shift dapat diatur dari Dashboard Admin.</p><div class="detail-stats"><div class="detail-stat"><b>${rows.length}</b><span>Jadwal</span></div><div class="detail-stat"><b>22.00</b><span>Mulai</span></div><div class="detail-stat"><b>04.00</b><span>Selesai</span></div></div></div><div class="week-list">${rows.length?rows.map(r=>`<div class="week-row ${normalizeDate(r.Tanggal)===today?'today-row':''}"><div><div class="week-day">${esc(r.Hari)}</div><div class="week-date">${formatShortDate(r.Tanggal)}</div></div><div class="week-info"><b><i class="fa-regular fa-clock"></i> ${esc(r.JamMulai)} - ${esc(r.JamSelesai)} WIB</b><br><i class="fa-solid fa-user-shield"></i> Koordinator: ${esc(r.Koordinator)} ${normalizeDate(r.Tanggal)===today?'<span class="mini-chip green">HARI INI</span>':''}</div><i class="fa-solid fa-chevron-right"></i></div>`).join(''):emptyState('fa-calendar-xmark','Belum ada jadwal','Tambahkan jadwal melalui Dashboard Admin.')}</div><div class="action-row" style="margin-top:12px"><button class="btn btn-green" style="flex:1" onclick="go('rondaReport')"><i class="fa-solid fa-clipboard-check"></i> Isi Laporan Ronda</button><button class="btn btn-light" onclick="shareText('Jadwal Ronda RT 01 RW 04')"><i class="fa-solid fa-share-nodes"></i></button></div>`;
+ const rows=scheduledRondaRows(),today=localDateKey(new Date());
+ return `<div class="detail-hero"><h3><i class="fa-solid fa-shield-halved"></i> Ronda Mingguan</h3><p>Jadwal diurutkan mulai hari ini, kemudian giliran berikutnya.</p><div class="detail-stats"><div class="detail-stat"><b>${rows.length}</b><span>Jadwal mendatang</span></div><div class="detail-stat"><b>22.00</b><span>Mulai</span></div><div class="detail-stat"><b>04.00</b><span>Selesai</span></div></div></div><div class="week-list">${rows.length?rows.map(r=>`<div class="week-row ${normalizeDate(r.Tanggal)===today?'today-row':''}"><div><div class="week-day">${esc(r.Hari||'Ronda')}</div><div class="week-date">${scheduleDateLabel(r._date)}</div></div><div class="week-info"><b><i class="fa-regular fa-clock"></i> ${esc(r.JamMulai||'22:00')} - ${esc(r.JamSelesai||'04:00')} WIB</b><br><i class="fa-solid fa-user-shield"></i> Koordinator: ${esc(r.Koordinator||'-')} ${normalizeDate(r.Tanggal)===today?'<span class="mini-chip green">HARI INI</span>':''}</div><i class="fa-solid fa-chevron-right"></i></div>`).join(''):emptyState('fa-calendar-xmark','Belum ada jadwal mendatang','Tambahkan jadwal melalui Dashboard Admin.')}</div><div class="action-row" style="margin-top:12px"><button class="btn btn-green" style="flex:1" onclick="go('rondaReport')"><i class="fa-solid fa-clipboard-check"></i> Isi Laporan Ronda</button><button class="btn btn-light" onclick="shareText('Jadwal Ronda RT 01 RW 04')"><i class="fa-solid fa-share-nodes"></i></button></div>`;
 }
 
 function rondaReportView(){
@@ -829,8 +848,8 @@ function rondaReportView(){
 }
 
 function posyanduView(){
-  const rows=state.data.posyandu||[];
-  return `<div class="detail-hero"><h3><i class="fa-solid fa-kit-medical"></i> Posyandu Dusun II</h3><p>Informasi jadwal dan layanan Posyandu Balita, Remaja, Lansia dan Imunisasi dalam kartu ringkas tanpa gambar.</p><div class="detail-stats"><div class="detail-stat"><b>${rows.length}</b><span>Program</span></div><div class="detail-stat"><b>4</b><span>Kelompok</span></div><div class="detail-stat"><b>Rutin</b><span>Pelayanan</span></div></div></div><p style="font-size:10px;color:#667085;margin:0 3px 10px"><i class="fa-solid fa-arrow-left-long"></i> Geser kartu untuk melihat seluruh jadwal dan layanan kesehatan.</p><div class="horizontal-cards" style="padding:0">${rows.length?rows.map(posCard).join(''):emptyState('fa-kit-medical','Belum ada jadwal Posyandu','Tambahkan jadwal dari Dashboard Admin.')}</div>`;
+ const rows=scheduledPosyanduRows();
+ return `<div class="detail-hero"><h3><i class="fa-solid fa-kit-medical"></i> Posyandu Dusun II</h3><p>Jadwal layanan diurutkan berdasarkan tanggal terdekat, mulai hari ini. Geser kartu untuk melihat jadwal selanjutnya.</p><div class="detail-stats"><div class="detail-stat"><b>${rows.length}</b><span>Jadwal mendatang</span></div><div class="detail-stat"><b>4</b><span>Kelompok layanan</span></div><div class="detail-stat"><b>Rutin</b><span>Pelayanan</span></div></div></div><div class="schedule-slider-wrap"><button class="schedule-arrow" aria-label="Jadwal sebelumnya" onclick="slideSchedule(this,-1)"><i class="fa-solid fa-chevron-left"></i></button><div class="horizontal-cards schedule-slider" style="padding:0" id="posyanduPageSlider">${rows.length?rows.map(posCard).join(''):emptyState('fa-kit-medical','Belum ada jadwal Posyandu mendatang','Periksa hari dan minggu pelaksanaan pada Dashboard Admin.')}</div><button class="schedule-arrow" aria-label="Jadwal berikutnya" onclick="slideSchedule(this,1)"><i class="fa-solid fa-chevron-right"></i></button></div>`;
 }
 
 function prayerView(){
