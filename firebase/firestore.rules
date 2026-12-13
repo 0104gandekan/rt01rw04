@@ -81,7 +81,8 @@ service cloud.firestore {
     }
     match /surat/{id} { allow read, write: if admin(); }
     match /suratVerifikasi/{id} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if false;
       allow create: if admin() && request.resource.data.ID == id && request.resource.data.Status == 'VALID';
       allow update: if admin();
       allow delete: if superAdmin();
