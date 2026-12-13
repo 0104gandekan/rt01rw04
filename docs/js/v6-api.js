@@ -219,8 +219,8 @@ async function pdfLetter(p){
     Jabatan:issuer.jabatan||issuer.role||'ADMIN',PdfHash:out.file.sha256||'',createdAt
   };
   await db.collection('suratVerifikasi').doc(verificationId).set(verification);
-  const id=randomId('SRT');
-  await db.collection('surat').doc(id).set({ID:id,Nomor:nomor,Jenis:p.jenis||'',Tanggal:p.tanggal||createdAt.slice(0,10),Nama:p.nama||'',Perihal:p.perihal||'',Isi:p.isi||'',Status:'FINAL',PdfUrl:out.file.webViewUrl,DriveFileId:out.file.fileId,VerifikasiId:verificationId,PdfHash:out.file.sha256||'',createdAt});
+  const id=p.ID||randomId('SRT');
+  await db.collection('surat').doc(id).set({...p,ID:id,Nomor:nomor,Jenis:p.jenis||'',Tanggal:p.tanggal||createdAt.slice(0,10),Nama:p.nama||'',Perihal:p.perihal||'',Isi:p.isi||'',Status:'FINAL',PdfUrl:out.file.webViewUrl,DriveFileId:out.file.fileId,VerifikasiId:verificationId,PdfHash:out.file.sha256||'',updatedAt:createdAt,createdAt:p.ID?undefined:createdAt},{merge:true});
   return {ok:true,url:out.file.webViewUrl,verificationUrl:verifyUrl,verificationId};
 }
 function secureVerificationId(){
