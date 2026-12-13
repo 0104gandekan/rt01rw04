@@ -5,6 +5,8 @@ service cloud.firestore {
     function myUser() { return get(/databases/$(database)/documents/users/$(request.auth.uid)); }
     function active() { return signedIn() && myUser().data.status == 'AKTIF'; }
     function admin() { return active() && (myUser().data.role == 'ADMIN' || myUser().data.role == 'SUPER_ADMIN'); }
+    function ketuaRT() { return active() && myUser().data.role == 'KETUA_RT'; }
+    function rondaManager() { return admin() || ketuaRT(); }
     function superAdmin() { return active() && myUser().data.role == 'SUPER_ADMIN'; }
     function isBootstrapEmail() {
       return signedIn() && request.auth.token.email == 'rt01rw04gandekan@gmail.com' && request.auth.token.email_verified == true;
@@ -34,6 +36,7 @@ service cloud.firestore {
       allow write: if admin();
     }
 
+    match /rondaMessages/{id} { allow read: if true; allow write: if rondaManager(); }
     match /ronda/{id} { allow read: if true; allow write: if admin(); }
     match /rondaPetugas/{id} { allow read: if true; allow write: if admin(); }
     match /rondaTukar/{id} { allow read: if true; allow write: if admin(); }

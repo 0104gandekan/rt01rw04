@@ -502,7 +502,8 @@ function rondaMiniCard(x,todayData,cfg,index){
   const limit=Math.max(1,Number(cfg.RONDA_PETUGAS_PER_SHIFT||x.PetugasPerShift||5)||5);
   const p=(x.Petugas||[]).slice(0,limit);
   const swaps=(x.TukarJaga||[]).filter(s=>['DISETUJUI','AKTIF','APPROVED'].includes(String(s.Status||'').toUpperCase()));
-  const messages=[
+  const customMessages=(state.data.rondaMessages||[]).filter(m=>m.Aktif!==false&&String(m.Pesan||'').trim()).map(m=>String(m.Pesan).trim());
+  const messages=customMessages.length?customMessages:[
     'Keamanan lingkungan adalah tanggung jawab kita bersama.',
     'Pastikan gerbang dan akses lingkungan dalam keadaan aman.',
     'Lakukan patroli dengan tertib dan saling berkoordinasi.',
@@ -1113,7 +1114,7 @@ async function loadAdminDashboard(){
 
 function adminSidebar(user){
  const items=[
-  ['Dashboard','fa-house'],['Data Warga','fa-user'],['Akun Warga','fa-user-check'],['Jadwal Ronda','fa-clipboard-check'],['Tukar Jaga','fa-right-left'],['Posyandu','fa-kit-medical'],['Keuangan','fa-money-bill-wave'],['Laporan Bulanan','fa-file-circle-check'],
+  ['Dashboard','fa-house'],['Pesan Ronda','fa-comment-dots'],['Data Warga','fa-user'],['Akun Warga','fa-user-check'],['Jadwal Ronda','fa-clipboard-check'],['Tukar Jaga','fa-right-left'],['Posyandu','fa-kit-medical'],['Keuangan','fa-money-bill-wave'],['Laporan Bulanan','fa-file-circle-check'],
   ['Aset & Inventaris','fa-list'],['Peminjaman Aset','fa-file-lines'],['Surat & Layanan','fa-file-contract'],['Kegiatan & Jadwal','fa-calendar-plus'],
   ['Pengurus & Struktur','fa-users'],['Aduan Warga','fa-triangle-exclamation'],['Informasi Desa','fa-bell'],['Dokumen & Arsip','fa-file-lines'],['Media & Drive','fa-folder-tree'],['Pengaturan','fa-gear'],['Backup & Restore','fa-cloud-arrow-up']
  ];
@@ -1121,6 +1122,7 @@ function adminSidebar(user){
 }
 
 function renderAdminDashboard(d){
+ if(d.roleOnly){state.activeAdminSection='Pesan Ronda';renderAdminRondaMessages();return}
  state.activeAdminSection='Dashboard';
  const root=document.getElementById('adminApp');
  root.innerHTML=`<div class="admin-shell">${adminSidebar(d.user)}<main class="admin-main"><div class="admin-topbar"><div style="display:flex;gap:8px;align-items:center"><button class="mobile-menu-btn" onclick="toggleAdminMenu()"><i class="fa-solid fa-bars"></i></button><h2>Dashboard</h2></div><button class="btn btn-light" onclick="location.hash=''"><i class="fa-solid fa-mobile-screen"></i> Aplikasi Warga</button></div>
@@ -1170,6 +1172,7 @@ async function drawFinanceChart(rows){
 async function adminNavigate(label){
  state.activeAdminSection=label;
  if(label==='Dashboard'){await loadAdminDashboard();return}
+ if(label==='Pesan Ronda'){await renderAdminRondaMessages();return}
  if(label==='Akun Warga'){await renderAdminWargaAccounts();return}
  if(label==='Jadwal Ronda'){await loadAdminRondaManager();return}
  if(label==='Surat & Layanan'){await renderAdminLetters();return}
@@ -1435,6 +1438,9 @@ async function approveAndPdf(id){
  }catch(err){toast(err.message)}
 }
 
+async function renderAdminRondaMessages(){try{const res=await api('adminListRondaMessages',state.adminToken),rows=res.rows||[];document.getElementById('adminApp').innerHTML=`<div class="admin-shell">${adminSidebar(state.adminUser||{})}<main class="admin-main"><div class="admin-topbar"><div><h2>Pengaturan Pesan Ronda</h2><div style="font-size:10px;color:#667085">Pesan pengingat di bawah nama petugas.</div></div><button class="btn btn-green" onclick="openRondaMessageForm()"><i class="fa-solid fa-plus"></i> Tambah Pesan</button></div><div class="admin-card"><div class="mini-head"><h3>Daftar Pesan</h3><span>${rows.length} pesan</span></div><p style="font-size:11px;color:#667085">Pesan aktif dipilih otomatis menurut tanggal dan tidak berubah sepanjang hari.</p><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Pesan</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${rows.length?rows.map(x=>`<tr><td style="white-space:normal;min-width:240px">${esc(x.Pesan||'')}</td><td>${x.Aktif===false?'<span class="status-pill b-red">Nonaktif</span>':'<span class="status-pill b-green">Aktif</span>'}</td><td><button class="sm-btn sm-edit" onclick='openRondaMessageForm(${JSON.stringify(JSON.stringify(x))})'>Edit</button> <button class="sm-btn sm-del" onclick="removeRondaMessage('${esc(x.ID)}')">Hapus</button></td></tr>`).join(''):'<tr><td colspan="3">Belum ada pesan tersimpan.</td></tr>'}</tbody></table></div></div><div class="admin-card" style="margin-top:12px"><p style="font-size:11px;color:#667085">Ketua RT hanya dapat mengelola pesan ronda. Fitur admin lainnya tetap memerlukan role ADMIN atau SUPER_ADMIN.</p></div></main></div>`;}catch(e){toast(e.message)}}
+function openRondaMessageForm(serialized){const row=serialized?JSON.parse(serialized):{},message=prompt('Tulis pesan ronda (maksimal 240 karakter):',row.Pesan||'');if(message===null)return;const Pesan=message.trim();if(!Pesan)return toast('Pesan tidak boleh kosong');const Aktif=confirm('Aktifkan pesan ini?');api('adminSaveRondaMessage',{ID:row.ID||'',Pesan,Aktif},state.adminToken).then(()=>{toast('Pesan ronda disimpan');renderAdminRondaMessages()}).catch(e=>toast(e.message))}
+async function removeRondaMessage(id){if(!confirm('Hapus pesan ini?'))return;try{await api('adminDeleteRondaMessage',id,state.adminToken);toast('Pesan dihapus');renderAdminRondaMessages()}catch(e){toast(e.message)}}
 async function renderAdminSettings(){
  const cfg=state.data.config||{};
  document.getElementById('adminApp').innerHTML=`<div class="admin-shell">${adminSidebar(state.adminUser||{})}<main class="admin-main"><div class="admin-topbar"><div style="display:flex;gap:8px;align-items:center"><button class="mobile-menu-btn" onclick="toggleAdminMenu()"><i class="fa-solid fa-bars"></i></button><div><h2>Pengaturan</h2><div style="font-size:10px;color:#667085">Tampilan aplikasi, kategori keuangan, kop surat resmi, logo, dan tanda tangan.</div></div></div></div>

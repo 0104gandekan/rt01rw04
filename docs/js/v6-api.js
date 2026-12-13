@@ -55,6 +55,9 @@ async function init(){
 async function profileFor(uid){const s=await db.collection('users').doc(uid).get();return s.exists?{id:s.id,...plain(s.data())}:null}
 async function idToken(force=false){if(!auth?.currentUser)throw new Error('Silakan login terlebih dahulu.');return auth.currentUser.getIdToken(force)}
 function isAdminProfile(p=currentProfile){return !!p && ADMIN_ROLES.includes(String(p.role||'').toUpperCase()) && String(p.status||'').toUpperCase()==='AKTIF'}
+function isKetuaRTProfile(p=currentProfile){return !!p && String(p.role||'').toUpperCase()==='KETUA_RT' && String(p.status||'').toUpperCase()==='AKTIF'}
+function canManageRondaMessages(p=currentProfile){return isAdminProfile(p)||isKetuaRTProfile(p)}
+async function requireRondaManager(){if(!canManageRondaMessages())throw new Error('Fitur ini hanya untuk Admin dan Ketua RT.');return currentProfile}
 async function requireAdmin(){if(!isAdminProfile())throw new Error('Akses admin ditolak.');return currentProfile}
 async function requireActiveUser(){if(!currentProfile || String(currentProfile.status||'').toUpperCase()!=='AKTIF')throw new Error('Akun belum aktif. Menunggu verifikasi admin.');return currentProfile}
 
@@ -64,8 +67,8 @@ async function queryRows(collection,field,op,value){const s=await db.collection(
 async function settings(){const s=await db.collection('settings').doc('app').get();return {...defaultConfig(),...(s.exists?plain(s.data()):{})}}
 async function publicBundle(){
   await init();
-  const [c,fin,ronda,petugas,tukar,pos,keg,assets,peng,docs,notes,complaints]=await Promise.all([
-    settings(),allRows('keuangan'),allRows('ronda'),allRows('rondaPetugas'),allRows('rondaTukar'),allRows('posyandu'),allRows('kegiatan'),allRows('assets'),allRows('pengumuman'),queryRows('documents','Publik','==',true),allRows('notifications'),safeRows('complaintPublic')
+  const [c,fin,ronda,petugas,tukar,pos,keg,assets,peng,docs,notes,complaints,rondaMessages]=await Promise.all([
+    settings(),allRows('keuangan'),allRows('ronda'),allRows('rondaPetugas'),allRows('rondaTukar'),allRows('posyandu'),allRows('kegiatan'),allRows('assets'),allRows('pengumuman'),queryRows('documents','Publik','==',true),allRows('notifications'),safeRows('complaintPublic'),safeRows('rondaMessages')
   ]);
   const masuk=fin.filter(x=>String(x.Jenis).toUpperCase()==='MASUK').reduce((a,b)=>a+Number(b.Nominal||0),0),keluar=fin.filter(x=>String(x.Jenis).toUpperCase()==='KELUAR').reduce((a,b)=>a+Number(b.Nominal||0),0);
   const max=Number(c.RONDA_PETUGAS_PER_SHIFT||5)||5;
@@ -77,7 +80,7 @@ async function publicBundle(){
   });
   const today=new Date().toISOString().slice(0,10),rondaToday=rw.find(x=>normalizeDate(x.Tanggal)===today)||rw.find(x=>normalizeDate(x.Tanggal)>=today)||rw[0]||{};
   const active=(x)=>x.Aktif===undefined||x.Aktif===true||String(x.Aktif)==='true';
-  const bundle={ok:true,version:'6.1.2',config:c,finance:{pemasukan:masuk,pengeluaran:keluar,saldo:masuk-keluar},financeTransactions:sortDate(fin,'Tanggal',true).slice(0,15),rondaToday,rondaWeek:rw,posyandu:pos.filter(active),kegiatan:sortDate(keg.filter(active)),assets:assets.filter(x=>String(x.Status||'AKTIF').toUpperCase()!=='NONAKTIF'),aduanTerbaru:sortDate(complaints,'Tanggal',true).slice(0,12),pengumuman:sortDate(peng.filter(active),'TanggalMulai',true),documents:sortDate(docs.filter(x=>x.Publik===true||String(x.Publik)==='true'),'Tanggal',true),notifications:sortDate(notes.filter(active),'createdAt',true).slice(0,30),serverTime:nowIso()};
+  const bundle={ok:true,version:'6.1.2',config:c,finance:{pemasukan:masuk,pengeluaran:keluar,saldo:masuk-keluar},financeTransactions:sortDate(fin,'Tanggal',true).slice(0,15),rondaToday,rondaWeek:rw,posyandu:pos.filter(active),kegiatan:sortDate(keg.filter(active)),assets:assets.filter(x=>String(x.Status||'AKTIF').toUpperCase()!=='NONAKTIF'),aduanTerbaru:sortDate(complaints,'Tanggal',true).slice(0,12),pengumuman:sortDate(peng.filter(active),'TanggalMulai',true),documents:sortDate(docs.filter(x=>x.Publik===true||String(x.Publik)==='true'),'Tanggal',true),notifications:sortDate(notes.filter(active),'createdAt',true).slice(0,30),rondaMessages:rondaMessages.filter(active),serverTime:nowIso()};
   cacheBundle(bundle);return bundle;
 }
 
@@ -99,7 +102,7 @@ async function loginUser(email,password,adminOnly=false){
   currentProfile=await profileFor(cred.user.uid);
   if(!currentProfile){await auth.signOut();throw new Error('Profil akun belum tersedia di Firestore.');}
   if(String(currentProfile.status||'').toUpperCase()!=='AKTIF'){await auth.signOut();const st=currentProfile.status;currentProfile=null;throw new Error('Akun belum dapat digunakan. Status: '+(st||'MENUNGGU'));}
-  if(adminOnly&&!isAdminProfile(currentProfile)){await auth.signOut();currentProfile=null;throw new Error('Akun ini bukan akun admin.');}
+  if(adminOnly&&!canManageRondaMessages(currentProfile)){await auth.signOut();currentProfile=null;throw new Error('Akun ini bukan akun admin atau Ketua RT.');}
   await db.collection('users').doc(cred.user.uid).set({lastLogin:nowIso(),updatedAt:nowIso()},{merge:true});
   const token=await cred.user.getIdToken();return {ok:true,token,user:{...currentProfile,name:currentProfile.nama||currentProfile.name}};
 }
@@ -140,10 +143,14 @@ async function adminUpsert(sheet,record){
 }
 async function adminDelete(sheet,id){await requireAdmin();const c=SHEET_COLLECTION[sheet];if(!c)throw new Error('Koleksi tidak dikenal');await db.collection(c).doc(id).delete();if(sheet==='ADUAN')await db.collection('complaintPublic').doc(String(id)).delete().catch(()=>{});return {ok:true}}
 async function saveConfig(c){await requireAdmin();await db.collection('settings').doc('app').set({...c,updatedAt:nowIso()},{merge:true});return {ok:true,config:await settings()}}
+async function listRondaMessages(){await requireRondaManager();return {ok:true,rows:await allRows('rondaMessages')}}
+async function saveRondaMessage(record){await requireRondaManager();const text=String(record.Pesan||'').trim();if(!text)throw new Error('Isi pesan wajib diisi.');if(text.length>240)throw new Error('Pesan maksimal 240 karakter.');const id=record.ID||randomId('RMSG');const row={ID:id,Pesan:text,Aktif:record.Aktif!==false,updatedAt:nowIso(),updatedBy:auth.currentUser.uid};if(!record.ID)row.createdAt=nowIso();await db.collection('rondaMessages').doc(id).set(row,{merge:true});return {ok:true,row}}
+async function deleteRondaMessage(id){await requireRondaManager();await db.collection('rondaMessages').doc(String(id)).delete();return {ok:true}}
 async function wargaAccounts(){await requireAdmin();const rows=await allRows('users');return {ok:true,rows:rows.filter(x=>String(x.role||'WARGA').toUpperCase()==='WARGA')}}
 async function wargaStatus(id,status,catatan=''){await requireAdmin();const ref=db.collection('users').doc(id),s=await ref.get();if(!s.exists)throw new Error('Akun tidak ditemukan.');const u=docRow(s);await ref.set({status,catatan,updatedAt:nowIso(),verifiedBy:auth.currentUser.uid},{merge:true});if(status==='AKTIF'&&u.nik){const qs=await db.collection('warga').where('NIK','==',u.nik).limit(1).get();if(qs.empty){const wid=randomId('WRG');await db.collection('warga').doc(wid).set({ID:wid,NIK:u.nik,Nama:u.nama,NoHP:u.noHP||'',Email:u.email||'',Status:'AKTIF',uid:id,createdAt:nowIso()})}else{await qs.docs[0].ref.set({uid:id,Email:u.email||'',NoHP:u.noHP||''},{merge:true})}}return {ok:true}}
 
 async function dashboard(){
+  if(isKetuaRTProfile())return {ok:true,user:{...currentProfile,name:currentProfile.nama||currentProfile.name||'Ketua RT'},roleOnly:true};
   await requireAdmin();const [w,fin,loans,suratReq,complaints,keg]=await Promise.all([allRows('warga'),allRows('keuangan'),allRows('loans'),allRows('suratRequests'),allRows('complaints'),allRows('kegiatan')]);
   const now=new Date(),ym=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;const monthFin=fin.filter(x=>normalizeDate(x.Tanggal).startsWith(ym));const pemasukan=monthFin.filter(x=>String(x.Jenis).toUpperCase()==='MASUK').reduce((a,b)=>a+Number(b.Nominal||0),0),pengeluaran=monthFin.filter(x=>String(x.Jenis).toUpperCase()==='KELUAR').reduce((a,b)=>a+Number(b.Nominal||0),0),saldo=fin.reduce((a,b)=>a+(String(b.Jenis).toUpperCase()==='MASUK'?1:-1)*Number(b.Nominal||0),0);
   const chart=[];for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1),p=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`,rows=fin.filter(x=>normalizeDate(x.Tanggal).startsWith(p));chart.push({label:d.toLocaleDateString('id-ID',{month:'short'}),masuk:rows.filter(x=>String(x.Jenis).toUpperCase()==='MASUK').reduce((a,b)=>a+Number(b.Nominal||0),0),keluar:rows.filter(x=>String(x.Jenis).toUpperCase()==='KELUAR').reduce((a,b)=>a+Number(b.Nominal||0),0)})}
@@ -236,7 +243,7 @@ async function pdfReport(type,period){const data=await reportData(type,period),o
 async function requestPushPermission(){
   await init();if(!messaging)throw new Error('Push notification tidak didukung browser ini.');if(!auth.currentUser)throw new Error('Login warga terlebih dahulu untuk mengaktifkan push.');const perm=await Notification.requestPermission();if(perm!=='granted')throw new Error('Izin notifikasi tidak diberikan.');const reg=await navigator.serviceWorker.register('./firebase-messaging-sw.js');const token=await messaging.getToken({vapidKey:cfg().FIREBASE_VAPID_KEY,serviceWorkerRegistration:reg});if(!token)throw new Error('Token notifikasi tidak tersedia.');const id=auth.currentUser.uid+'-'+btoa(token).replace(/[^a-zA-Z0-9]/g,'').slice(0,20);await db.collection('fcmTokens').doc(id).set({ID:id,uid:auth.currentUser.uid,token,platform:navigator.userAgent,updatedAt:nowIso()},{merge:true});return {ok:true,token}}
 function startRealtime(onChange,onNotification){
-  stopRealtime();if(!db)return;['settings','ronda','rondaPetugas','rondaTukar','posyandu','kegiatan','keuangan','assets','pengumuman','documents','notifications','complaintPublic'].forEach(c=>{const target=c==='settings'?db.collection(c).doc('app'):db.collection(c);const unsub=target.onSnapshot(()=>{clearTimeout(startRealtime._t);startRealtime._t=setTimeout(async()=>{try{const b=await publicBundle();onChange?.(b)}catch(e){console.warn('Realtime refresh',e)}},250)});unsubs.push(unsub)});
+  stopRealtime();if(!db)return;['settings','ronda','rondaPetugas','rondaTukar','rondaMessages','posyandu','kegiatan','keuangan','assets','pengumuman','documents','notifications','complaintPublic'].forEach(c=>{const target=c==='settings'?db.collection(c).doc('app'):db.collection(c);const unsub=target.onSnapshot(()=>{clearTimeout(startRealtime._t);startRealtime._t=setTimeout(async()=>{try{const b=await publicBundle();onChange?.(b)}catch(e){console.warn('Realtime refresh',e)}},250)});unsubs.push(unsub)});
   const n=db.collection('notifications').orderBy('createdAt','desc').limit(1).onSnapshot(s=>{s.docChanges().forEach(ch=>{if(ch.type==='added')onNotification?.(docRow(ch.doc))})},()=>{});unsubs.push(n)
 }
 function stopRealtime(){unsubs.forEach(fn=>{try{fn()}catch(e){}});unsubs=[]}
@@ -266,7 +273,7 @@ async function call(fn,...args){
     case 'userMe': return me(); case 'userLogout': return logout(); case 'passwordReset': return sendPasswordReset(args[0]);
     case 'adminLogin': return loginUser(args[0],args[1],true); case 'adminLogout': return logout(); case 'getAdminDashboard': return dashboard();
     case 'adminWargaAccounts': return wargaAccounts(); case 'adminWargaStatus': return wargaStatus(args[0],args[1],args[2]);
-    case 'adminList': return adminList(args[0]); case 'adminUpsert': return adminUpsert(args[0],args[1]||{}); case 'adminDelete': return adminDelete(args[0],args[1]); case 'adminSaveConfig': return saveConfig(args[0]||{});
+    case 'adminList': return adminList(args[0]); case 'adminUpsert': return adminUpsert(args[0],args[1]||{}); case 'adminDelete': return adminDelete(args[0],args[1]); case 'adminSaveConfig': return saveConfig(args[0]||{}); case 'adminListRondaMessages': return listRondaMessages(); case 'adminSaveRondaMessage': return saveRondaMessage(args[0]||{}); case 'adminDeleteRondaMessage': return deleteRondaMessage(args[0]);
     case 'submitComplaint': return submitComplaint(args[0]||{});case 'submitFeedback':return submitFeedback(args[0]||{});case 'submitLetterRequest':return submitLetter(args[0]||{});case 'submitLoan':return submitLoan(args[0]||{});case 'submitRondaReport':return submitRonda(args[0]||{});
     case 'adminSaveSignature':return saveSignature(args[0],args[1]);case 'adminSaveOfficialPhoto':return saveOfficialPhoto(args[0],args[1]);case 'adminSaveLetterLogo':return saveLetterLogo(args[0]);
     case 'adminApproveLoan':return loanStatus(args[0],args[1]);case 'generateLoanApprovalPdf':return pdfLoan(args[0]);case 'generateOfficialLetterPdf':return pdfLetter(args[0]||{});
