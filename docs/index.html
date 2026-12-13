@@ -1332,7 +1332,7 @@ async function generateMonthlyReport(type){
   const p=reportPeriodValues(type),fn=type==='FINANCE'?'generateFinanceMonthlyReportPdf':'generateInventoryMonthlyReportPdf',period=String(p.year)+'-'+String(p.month).padStart(2,'0'),verification=window.__lastReportPeriod===period&&window.__lastReportType===type?window.__lastReportVerification:null;
   const res=await api(fn,p.year,p.month,verification?.id||'');
   closeModal();
-  toast('PDF berhasil disimpan sebagai DRAFT. Menunggu '+res.nextApprover+'. Buka melalui Draft & Arsip Laporan.');
+  toast('Draft laporan tersimpan di Draft & Arsip Laporan. Belum ada file di Google Drive. Menunggu '+res.nextApprover+'.');
   await renderAdminMonthlyReports();
  }catch(err){toast('Gagal membuat draft PDF: '+err.message)}
 }
