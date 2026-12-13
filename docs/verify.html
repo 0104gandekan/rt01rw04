@@ -31,10 +31,10 @@ async function start(){
   const app=firebase.apps.length?firebase.app():firebase.initializeApp(RT_FIREBASE_CONFIG),db=app.firestore();
   const snap=await db.collection('suratVerifikasi').doc(id).get();
   if(!snap.exists){status('SURAT TIDAK DITEMUKAN','bad');$('desc').textContent='Tidak ada catatan pengesahan dengan kode ini.';return}
-  const d=snap.data(),valid=d.Status==='VALID';
-  status(valid?'SURAT TERCATAT & VALID':'STATUS SURAT: '+(d.Status||'TIDAK DIKETAHUI'),valid?'':'bad');
+  const d=snap.data(),valid=d.Status==='VALID',pending=d.Status==='DRAFT'||String(d.Status||'').startsWith('MENUNGGU');
+  status(valid?'SURAT TERCATAT & VALID':pending?'MENUNGGU PERSETUJUAN':'STATUS SURAT: '+(d.Status||'TIDAK DIKETAHUI'),valid?'':pending?'wait':'bad');
   $('title').textContent=d.Jenis||'Dokumen RT 01 RW 04';
-  $('desc').textContent=valid?'Data pengesahan ditemukan dalam sistem. Cocokkan nomor surat dan sidik digital PDF.':'Surat ini tidak berstatus valid. Hubungi pengurus RT/RW untuk konfirmasi.';
+  $('desc').textContent=valid?'Data pengesahan ditemukan dalam sistem. Cocokkan nomor surat dan sidik digital PDF.':pending?'Dokumen sudah dibuat sebagai draft, tetapi belum sah. Persetujuan dan tanda tangan pejabat yang berwenang masih berlangsung.':'Surat ini tidak berstatus valid. Hubungi pengurus RT/RW untuk konfirmasi.';
   row('Nomor surat',d.Nomor);row('Tanggal',d.Tanggal);row('Pejabat',d.Pejabat);row('Jabatan',d.Jabatan);row('ID verifikasi',d.ID);
   const h=String(d.PdfHash||'');if(h){const el=document.createElement('div');el.style.marginTop='14px';const lab=document.createElement('b');lab.textContent='SHA-256 PDF';const val=document.createElement('div');val.className='hash';val.textContent=h;el.append(lab,val);$('details').append(el);$('check').hidden=false;$('verifyFile').onclick=async()=>{const file=$('pdf').files[0];if(!file){$('integrity').textContent='Pilih file PDF terlebih dahulu.';return}try{const bytes=await file.arrayBuffer(),digest=await crypto.subtle.digest('SHA-256',bytes),actual=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');const ok=actual.toLowerCase()===h.toLowerCase();$('integrity').textContent=ok?'COCOK — file PDF sama dengan dokumen yang diterbitkan.':'TIDAK COCOK — file berbeda dari dokumen yang diterbitkan.';$('integrity').style.color=ok?'#087443':'#b42318'}catch(e){$('integrity').textContent='Gagal memeriksa file: '+e.message}}}
  }catch(e){status('VERIFIKASI GAGAL','bad');$('desc').textContent=e.message||'Tidak dapat menghubungi sistem.'}
