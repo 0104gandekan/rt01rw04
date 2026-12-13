@@ -207,6 +207,7 @@
     .ronda-mini-person span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .ronda-mini-num{width:18px;height:18px;flex:0 0 18px;border-radius:50%;display:grid;place-items:center;background:#e7f6ef;color:#08775e;font-size:9px;font-weight:800}
     .ronda-mini-swap{margin-top:7px;padding:6px 8px;border-radius:10px;background:#ecfdf3;color:#067647;font-size:9.5px;line-height:1.35}
+    .ronda-daily-message{display:flex;gap:9px;align-items:flex-start;margin-top:9px;padding:10px;border-radius:12px;background:#fff8e8;border:1px solid #f5e4b5;color:#8a5a00}.ronda-daily-message>i{font-size:14px;margin-top:2px;flex:0 0 auto}.ronda-daily-message b{display:block;font-size:9px;letter-spacing:.04em;text-transform:uppercase}.ronda-daily-message span{display:block;font-size:10px;line-height:1.45;margin-top:3px;color:#674b13}
     .ronda-card-actions{display:flex;gap:6px;margin-top:auto;padding-top:9px}.ronda-card-actions .btn{padding:8px 9px;border-radius:10px;font-size:10px;min-height:34px;flex:1;display:flex;justify-content:center;align-items:center;gap:5px}.ronda-action-placeholder{visibility:hidden}
     .ronda-swipe-hint{font-size:9px;color:#98a2b3;padding:0 14px 10px;display:flex;align-items:center;gap:6px}
     @media(max-width:360px){.ronda-card-mini{flex:0 0 100%;width:100%;min-height:344px}.pos-card{flex-basis:86%}}.ronda-horizontal .ronda-card-mini{flex:0 0 100%;width:100%;max-width:none;min-height:430px}.ronda-horizontal{width:100%}.schedule-slider-wrap:has(#rondaHomeSlider){width:100%;padding-left:0;padding-right:0}.ronda-horizontal .ronda-card-body{min-height:330px}
@@ -501,7 +502,25 @@ function rondaMiniCard(x,todayData,cfg,index){
   const limit=Math.max(1,Number(cfg.RONDA_PETUGAS_PER_SHIFT||x.PetugasPerShift||5)||5);
   const p=(x.Petugas||[]).slice(0,limit);
   const swaps=(x.TukarJaga||[]).filter(s=>['DISETUJUI','AKTIF','APPROVED'].includes(String(s.Status||'').toUpperCase()));
-  return `<article class="ronda-card-mini"><div class="ronda-card-top" style="background:#08775e"><div><div class="ronda-card-day">${esc(['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][date.getDay()])}</div><div class="ronda-card-date">${scheduleDateLabel(date)}</div></div><span class="ronda-card-status">${isToday?'HARI INI':'JADWAL'}</span></div><div class="ronda-card-body"><div class="ronda-card-info"><i class="fa-regular fa-clock"></i> <b>${esc(x.JamMulai||'22:00')} - ${esc(x.JamSelesai||'04:00')} WIB</b><br><i class="fa-solid fa-user-shield"></i> Koordinator: <b>${esc(x.Koordinator||'-')}</b></div><div class="ronda-mini-petugas">${p.length?p.map((n,i)=>`<div class="ronda-mini-person"><span class="ronda-mini-num">${i+1}</span><span>${esc(n)}</span></div>`).join(''):'<div class="ronda-mini-person">Petugas belum ditentukan</div>'}</div>${swaps.length?`<div class="ronda-mini-swap"><i class="fa-solid fa-right-left"></i> ${esc(swaps[0].PetugasAwal||'-')} → ${esc(swaps[0].PetugasPengganti||'-')}</div>`:''}<div class="ronda-card-actions"><button class="btn btn-green" onclick="go('ronda')"><i class="fa-solid fa-calendar-week"></i> Detail</button>${isToday?`<button class="btn btn-blue" onclick="go('rondaReport')"><i class="fa-solid fa-clipboard-check"></i> Laporan</button>`:`<span></span>`}</div></div></article>`;
+  const messages=[
+    'Keamanan lingkungan adalah tanggung jawab kita bersama.',
+    'Pastikan gerbang dan akses lingkungan dalam keadaan aman.',
+    'Lakukan patroli dengan tertib dan saling berkoordinasi.',
+    'Jika menemukan hal mencurigakan, segera laporkan kepada Ketua RT.',
+    'Jaga kerukunan dan tetap waspada selama bertugas.',
+    'Periksa penerangan jalan dan sudut lingkungan yang gelap.',
+    'Utamakan keselamatan dan jangan bertugas sendirian di lokasi rawan.',
+    'Pastikan pos ronda tetap bersih, rapi, dan nyaman.',
+    'Sapa warga dengan ramah dan bantu jaga suasana tetap kondusif.',
+    'Catat kejadian penting selama ronda untuk diteruskan kepada pengurus.',
+    'Periksa kondisi lingkungan secara berkala sesuai giliran.',
+    'Waspada bersama, lingkungan aman, warga pun nyaman.',
+    'Jaga komunikasi antarpetugas selama menjalankan ronda.',
+    'Tutup kembali akses yang perlu diamankan setelah pemeriksaan.'
+  ];
+  const dayNumber=Math.floor(Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/86400000);
+  const dailyMessage=messages[((dayNumber%messages.length)+messages.length)%messages.length];
+  return `<article class="ronda-card-mini"><div class="ronda-card-top" style="background:#08775e"><div><div class="ronda-card-day">${esc(['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][date.getDay()])}</div><div class="ronda-card-date">${scheduleDateLabel(date)}</div></div><span class="ronda-card-status">${isToday?'HARI INI':'JADWAL'}</span></div><div class="ronda-card-body"><div class="ronda-card-info"><i class="fa-regular fa-clock"></i> <b>${esc(x.JamMulai||'22:00')} - ${esc(x.JamSelesai||'04:00')} WIB</b><br><i class="fa-solid fa-user-shield"></i> Koordinator: <b>${esc(x.Koordinator||'-')}</b></div><div class="ronda-mini-petugas">${p.length?p.map((n,i)=>`<div class="ronda-mini-person"><span class="ronda-mini-num">${i+1}</span><span>${esc(n)}</span></div>`).join(''):'<div class="ronda-mini-person">Petugas belum ditentukan</div>'}</div><div class="ronda-daily-message"><i class="fa-solid fa-lightbulb"></i><div><b>Pesan Ronda Hari Ini</b><span>${esc(dailyMessage)}</span></div></div>${swaps.length?`<div class="ronda-mini-swap"><i class="fa-solid fa-right-left"></i> ${esc(swaps[0].PetugasAwal||'-')} → ${esc(swaps[0].PetugasPengganti||'-')}</div>`:''}<div class="ronda-card-actions"><button class="btn btn-green" onclick="go('ronda')"><i class="fa-solid fa-calendar-week"></i> Detail</button>${isToday?`<button class="btn btn-blue" onclick="go('rondaReport')"><i class="fa-solid fa-clipboard-check"></i> Laporan</button>`:`<span></span>`}</div></div></article>`;
 }
 
 function homePosyandu(){
