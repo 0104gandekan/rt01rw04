@@ -98,26 +98,41 @@ function appendLetterSignatures_(body,c,x){
 }
 function appendFourSignsWithImages_(body,sigs){
   const t=body.appendTable(),r1=t.appendTableRow(),r2=t.appendTableRow(),r3=t.appendTableRow();t.setBorderWidth(0);
-  sigs.forEach(s=>{r1.appendTableCell().appendParagraph(String(s.title||'')).setFontSize(7);const cell=r2.appendTableCell();const blob=imageBlob_(s.fileId,s.url);if(blob){try{cell.appendImage(blob).setWidth(58).setHeight(34)}catch(e){cell.appendParagraph('\n\n')}}else cell.appendParagraph('\n\n');r3.appendTableCell().appendParagraph(String(s.name||'')).setBold(true).setFontSize(8)});
+  sigs.forEach(s=>{
+    const title=r1.appendTableCell(),sig=r2.appendTableCell(),name=r3.appendTableCell();
+    [title,sig,name].forEach(cell=>{cell.setPaddingTop(1).setPaddingBottom(1).setPaddingLeft(3).setPaddingRight(3)});
+    title.appendParagraph(String(s.title||'')).setFontSize(7).setSpacingBefore(0).setSpacingAfter(0).setLineSpacing(1);
+    const blob=imageBlob_(s.fileId,s.url);
+    if(blob){try{sig.appendImage(blob).setWidth(48).setHeight(27)}catch(e){sig.appendParagraph('').setFontSize(5)}}else sig.appendParagraph('').setFontSize(5);
+    name.appendParagraph(String(s.name||'')).setBold(true).setFontSize(7).setSpacingBefore(0).setSpacingAfter(0).setLineSpacing(1);
+  });
 }
 function appendTwoSignsWithImages_(body,sigs){
   const t=body.appendTable(),r1=t.appendTableRow(),r2=t.appendTableRow(),r3=t.appendTableRow();t.setBorderWidth(0);
-  sigs.forEach(s=>{r1.appendTableCell(String(s.title||''));const cell=r2.appendTableCell();const blob=imageBlob_(s.fileId,s.url);if(blob){try{cell.appendImage(blob).setWidth(95).setHeight(52)}catch(e){cell.appendParagraph('\n\n')}}else cell.appendParagraph('\n\n');r3.appendTableCell(String(s.name||''))});
+  sigs.forEach(s=>{
+    const title=r1.appendTableCell(),sig=r2.appendTableCell(),name=r3.appendTableCell();
+    [title,sig,name].forEach(cell=>{cell.setPaddingTop(1).setPaddingBottom(1).setPaddingLeft(5).setPaddingRight(5)});
+    title.appendParagraph(String(s.title||'')).setFontSize(8).setSpacingBefore(0).setSpacingAfter(0);
+    const blob=imageBlob_(s.fileId,s.url);
+    if(blob){try{sig.appendImage(blob).setWidth(70).setHeight(38)}catch(e){sig.appendParagraph('').setFontSize(5)}}else sig.appendParagraph('').setFontSize(5);
+    name.appendParagraph(String(s.name||'')).setFontSize(8).setBold(true).setSpacingBefore(0).setSpacingAfter(0);
+  });
 }
 function appendVerificationBlock_(body,v){
   const id=String(v.id||''),url=String(v.verifyUrl||'');
   if(!id||!/^https:\/\//i.test(url))throw new Error('QR pengesahan harus memiliki ID dan URL HTTPS.');
-  const qrUrl='https://quickchart.io/qr?size=180&margin=1&text='+encodeURIComponent(url);
+  const qrUrl='https://quickchart.io/qr?size=140&margin=1&text='+encodeURIComponent(url);
   const response=UrlFetchApp.fetch(qrUrl,{muteHttpExceptions:true,followRedirects:true});
   if(response.getResponseCode()!==200)throw new Error('QR pengesahan gagal dibuat. PDF tidak diterbitkan.');
   const blob=Utilities.newBlob(response.getContent(),'image/png','qr-pengesahan.png');
-  body.appendParagraph('PENGESAHAN & VERIFIKASI DOKUMEN').setBold(true).setFontSize(9);
+  body.appendParagraph('PENGESAHAN & VERIFIKASI DOKUMEN').setBold(true).setFontSize(8).setSpacingBefore(2).setSpacingAfter(1);
   const table=body.appendTable(),row=table.appendTableRow(),left=row.appendTableCell(),right=row.appendTableCell();table.setBorderWidth(0);
-  left.appendImage(blob).setWidth(92).setHeight(92);
-  right.appendParagraph('Pindai QR untuk memeriksa status dan keaslian surat.').setBold(true).setFontSize(8);
-  right.appendParagraph('ID Verifikasi: '+id).setFontSize(7);
-  right.appendParagraph(url).setFontSize(6);
-  body.appendParagraph('Sidik digital SHA-256 tersedia pada halaman verifikasi.').setFontSize(7).setForegroundColor('#666666');
+  [left,right].forEach(cell=>{cell.setPaddingTop(1).setPaddingBottom(1).setPaddingLeft(3).setPaddingRight(3)});
+  left.appendImage(blob).setWidth(54).setHeight(54);
+  right.appendParagraph('Pindai QR untuk memeriksa status dan keaslian surat.').setBold(true).setFontSize(7).setSpacingBefore(0).setSpacingAfter(1);
+  right.appendParagraph('ID Verifikasi: '+id).setFontSize(6).setSpacingBefore(0).setSpacingAfter(0);
+  right.appendParagraph(url).setFontSize(5).setSpacingBefore(0).setSpacingAfter(0);
+  body.appendParagraph('Sidik digital SHA-256 tersedia pada halaman verifikasi.').setFontSize(6).setForegroundColor('#666666').setSpacingBefore(1).setSpacingAfter(0);
 }
 function sha256Hex_(bytes){
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(b=>('0'+((b+256)%256).toString(16)).slice(-2)).join('');
