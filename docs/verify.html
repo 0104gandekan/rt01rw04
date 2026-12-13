@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#08775e"><title>Verifikasi Surat RT 01 RW 04</title>
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script defer src="./js/firebase-config.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f8;color:#182333;font:15px Inter,Arial,sans-serif}.wrap{max-width:680px;margin:40px auto;padding:16px}.card{background:#fff;border:1px solid #e4e9ee;border-radius:18px;padding:24px;box-shadow:0 12px 35px #17334b12}.brand{font-size:13px;color:#08775e;font-weight:800;letter-spacing:.08em}.status{display:inline-flex;padding:8px 12px;border-radius:30px;font-weight:800;background:#e8f7ef;color:#087443}.status.bad{background:#fff0f0;color:#b42318}.status.wait{background:#fff7e6;color:#9a6700}h1{font-size:25px;margin:14px 0 8px}.muted{color:#687586;line-height:1.6}.grid{display:grid;grid-template-columns:140px 1fr;gap:12px;padding:11px 0;border-bottom:1px solid #edf0f3}.grid b{font-size:13px;color:#687586}.grid span{overflow-wrap:anywhere}.hash{font:12px ui-monospace,monospace;overflow-wrap:anywhere;background:#f5f7f9;padding:12px;border-radius:10px}.check{margin-top:22px;padding-top:18px;border-top:1px solid #e8edf1}input,button{font:inherit}button{border:0;background:#08775e;color:#fff;padding:11px 16px;border-radius:10px;font-weight:700;cursor:pointer}input[type=file]{display:block;margin:12px 0;max-width:100%}#integrity{margin-top:10px;font-weight:700}.foot{font-size:12px;color:#7b8794;margin-top:18px}@media(max-width:520px){.wrap{margin:14px auto}.card{padding:18px}.grid{grid-template-columns:110px 1fr}}
+</style></head>
+<body><main class="wrap"><section class="card">
+<div class="brand">RT 01 / RW 04 DIGITAL</div><div id="status" class="status wait">Memeriksa dokumen…</div>
+<h1 id="title">Verifikasi Surat</h1><p id="desc" class="muted">Sedang mengambil catatan pengesahan dari sistem.</p>
+<div id="details"></div>
+<section class="check" id="check" hidden><h3>Periksa file PDF</h3><p class="muted">Opsional: pilih file PDF yang Anda terima. Sistem akan menghitung SHA-256 di perangkat ini dan mencocokkannya dengan sidik digital saat surat diterbitkan.</p>
+<input type="file" id="pdf" accept="application/pdf"><button id="verifyFile" type="button">Periksa integritas PDF</button><div id="integrity"></div></section>
+<p class="foot">Halaman ini memeriksa catatan pengesahan yang tersimpan pada sistem RT 01 RW 04. QR bukan pengganti sertifikat elektronik PSrE.</p>
+</section></main>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id),id=new URLSearchParams(location.search).get('id');
+function status(text,kind){$('status').textContent=text;$('status').className='status '+(kind||'')}
+function row(k,v){const d=document.createElement('div');d.className='grid';const b=document.createElement('b');b.textContent=k;const s=document.createElement('span');s.textContent=v||'-';d.append(b,s);$('details').append(d)}
+async function start(){
+ if(!id||!/^VRF-[a-f0-9]{48}$/i.test(id)){status('KODE TIDAK VALID','bad');$('desc').textContent='Kode verifikasi tidak ditemukan atau formatnya tidak benar.';return}
+ try{
+  await new Promise(resolve=>{const t=setInterval(()=>{if(window.firebase&&window.RT_FIREBASE_CONFIG){clearInterval(t);resolve()}},30);setTimeout(()=>{clearInterval(t);resolve()},8000)});
+  if(!window.firebase||!window.RT_FIREBASE_CONFIG)throw new Error('Layanan verifikasi belum siap.');
+  const app=firebase.apps.length?firebase.app():firebase.initializeApp(RT_FIREBASE_CONFIG),db=app.firestore();
+  const snap=await db.collection('suratVerifikasi').doc(id).get();
+  if(!snap.exists){status('SURAT TIDAK DITEMUKAN','bad');$('desc').textContent='Tidak ada catatan pengesahan dengan kode ini.';return}
+  const d=snap.data(),valid=d.Status==='VALID';
+  status(valid?'SURAT TERCATAT & VALID':'STATUS SURAT: '+(d.Status||'TIDAK DIKETAHUI'),valid?'':'bad');
+  $('title').textContent=d.Jenis||'Dokumen RT 01 RW 04';
+  $('desc').textContent=valid?'Data pengesahan ditemukan dalam sistem. Cocokkan nomor surat dan sidik digital PDF.':'Surat ini tidak berstatus valid. Hubungi pengurus RT/RW untuk konfirmasi.';
+  row('Nomor surat',d.Nomor);row('Tanggal',d.Tanggal);row('Pejabat',d.Pejabat);row('Jabatan',d.Jabatan);row('ID verifikasi',d.ID);
+  const h=String(d.PdfHash||'');if(h){const el=document.createElement('div');el.style.marginTop='14px';const lab=document.createElement('b');lab.textContent='SHA-256 PDF';const val=document.createElement('div');val.className='hash';val.textContent=h;el.append(lab,val);$('details').append(el);$('check').hidden=false;$('verifyFile').onclick=async()=>{const file=$('pdf').files[0];if(!file){$('integrity').textContent='Pilih file PDF terlebih dahulu.';return}try{const bytes=await file.arrayBuffer(),digest=await crypto.subtle.digest('SHA-256',bytes),actual=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');const ok=actual.toLowerCase()===h.toLowerCase();$('integrity').textContent=ok?'COCOK — file PDF sama dengan dokumen yang diterbitkan.':'TIDAK COCOK — file berbeda dari dokumen yang diterbitkan.';$('integrity').style.color=ok?'#087443':'#b42318'}catch(e){$('integrity').textContent='Gagal memeriksa file: '+e.message}}}
+ }catch(e){status('VERIFIKASI GAGAL','bad');$('desc').textContent=e.message||'Tidak dapat menghubungi sistem.'}
+}
+start();
+})();
+</script></body></html>
