@@ -92,7 +92,7 @@ async function registerUser(p){
   if(String(p.password||'').length<8)throw new Error('Password minimal 8 karakter.');
   const cred=await auth.createUserWithEmailAndPassword(String(p.email||'').trim().toLowerCase(),p.password);
   await cred.user.updateProfile({displayName:p.nama||'Warga'}).catch(()=>{});
-  await cred.user.sendEmailVerification().catch(()=>{});
+  await cred.user.sendEmailVerification({url:authActionContinueUrl(),handleCodeInApp:false}).catch(e=>console.warn('Email verifikasi:',e.message));
   const row={uid:cred.user.uid,nik:String(p.nik),nama:p.nama,email:cred.user.email,noHP:p.noHP||'',role:'WARGA',status:'MENUNGGU',createdAt:nowIso(),updatedAt:nowIso(),catatan:'Menunggu verifikasi pengurus'};
   await db.collection('users').doc(cred.user.uid).set(row);
   await auth.signOut();currentProfile=null;
@@ -110,7 +110,10 @@ async function loginUser(email,password,adminOnly=false){
 }
 async function me(){await init();if(!auth.currentUser)return {ok:false,user:null};currentProfile=await profileFor(auth.currentUser.uid);if(!currentProfile||String(currentProfile.status||'').toUpperCase()!=='AKTIF')throw new Error('Akun belum aktif.');return {ok:true,user:currentProfile,token:await auth.currentUser.getIdToken()}}
 async function logout(){await init();await auth.signOut();currentProfile=null;return {ok:true}}
-async function sendPasswordReset(email){await init();await auth.sendPasswordResetEmail(email);return {ok:true}}
+function authActionContinueUrl(){return new URL('./auth-action.html',g.location.href).href}
+async function sendPasswordReset(email){await init();const value=String(email||'').trim().toLowerCase();if(!value)throw new Error('Masukkan alamat email.');await auth.sendPasswordResetEmail(value,{url:authActionContinueUrl(),handleCodeInApp:false});return {ok:true}}
+async function resendEmailVerification(email,password){await init();const value=String(email||'').trim().toLowerCase();if(!value||!password)throw new Error('Email dan password wajib diisi.');const cred=await auth.signInWithEmailAndPassword(value,password);try{await cred.user.reload();if(cred.user.emailVerified)throw new Error('Email akun ini sudah terverifikasi.');await cred.user.sendEmailVerification({url:authActionContinueUrl(),handleCodeInApp:false})}finally{await auth.signOut()}return {ok:true}}
+async function changePassword(currentPassword,newPassword){await init();const u=auth.currentUser;if(!u)throw new Error('Silakan login kembali.');if(String(newPassword||'').length<8)throw new Error('Password baru minimal 8 karakter.');const credential=firebase.auth.EmailAuthProvider.credential(u.email,currentPassword);await u.reauthenticateWithCredential(credential);await u.updatePassword(newPassword);return {ok:true}}
 
 async function adminList(sheet){await requireAdmin();const c=SHEET_COLLECTION[sheet];if(!c)throw new Error('Koleksi tidak dikenal: '+sheet);const rows=await allRows(c);if(sheet==='ADUAN')await Promise.all(rows.map(syncPublicComplaint));return {ok:true,rows:sheet==='KEUANGAN'?sortDate(rows,'Tanggal',true):rows}}
 function notificationSpec(sheet,oldRow,newRow,isNew){
@@ -303,7 +306,7 @@ async function call(fn,...args){
     case 'getImsakiyah': return getImsakiyah(args[0],args[1],args[2],args[3]);
     case 'userRegister': return registerUser(args[0]||{});
     case 'userLogin': return loginUser(args[0],args[1],false);
-    case 'userMe': return me(); case 'userLogout': return logout(); case 'passwordReset': return sendPasswordReset(args[0]);
+    case 'userMe': return me(); case 'userLogout': return logout(); case 'passwordReset': return sendPasswordReset(args[0]); case 'resendEmailVerification': return resendEmailVerification(args[0],args[1]); case 'changePassword': return changePassword(args[0],args[1]);
     case 'adminLogin': return loginUser(args[0],args[1],true); case 'adminLogout': return logout(); case 'getAdminDashboard': return dashboard();
     case 'adminWargaAccounts': return wargaAccounts(); case 'adminWargaStatus': return wargaStatus(args[0],args[1],args[2]);
     case 'adminList': return adminList(args[0]); case 'adminUpsert': return adminUpsert(args[0],args[1]||{}); case 'adminDelete': return adminDelete(args[0],args[1]); case 'adminSaveConfig': return saveConfig(args[0]||{}); case 'adminListRondaMessages': return listRondaMessages(); case 'adminSaveRondaMessage': return saveRondaMessage(args[0]||{}); case 'adminDeleteRondaMessage': return deleteRondaMessage(args[0]);
