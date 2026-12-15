@@ -92,7 +92,8 @@ async function registerUser(p){
   if(String(p.password||'').length<8)throw new Error('Password minimal 8 karakter.');
   const cred=await auth.createUserWithEmailAndPassword(String(p.email||'').trim().toLowerCase(),p.password);
   await cred.user.updateProfile({displayName:p.nama||'Warga'}).catch(()=>{});
-  await cred.user.sendEmailVerification().catch(()=>{});
+  const actionSettings={url:new URL('./index.html?auth=email-verified',g.location.href).href,handleCodeInApp:false};
+  await cred.user.sendEmailVerification(actionSettings).catch(e=>console.warn('Email verifikasi:',e));
   const row={uid:cred.user.uid,nik:String(p.nik),nama:p.nama,email:cred.user.email,noHP:p.noHP||'',role:'WARGA',status:'MENUNGGU',createdAt:nowIso(),updatedAt:nowIso(),catatan:'Menunggu verifikasi pengurus'};
   await db.collection('users').doc(cred.user.uid).set(row);
   await auth.signOut();currentProfile=null;
@@ -110,7 +111,14 @@ async function loginUser(email,password,adminOnly=false){
 }
 async function me(){await init();if(!auth.currentUser)return {ok:false,user:null};currentProfile=await profileFor(auth.currentUser.uid);if(!currentProfile||String(currentProfile.status||'').toUpperCase()!=='AKTIF')throw new Error('Akun belum aktif.');return {ok:true,user:currentProfile,token:await auth.currentUser.getIdToken()}}
 async function logout(){await init();await auth.signOut();currentProfile=null;return {ok:true}}
-async function sendPasswordReset(email){await init();await auth.sendPasswordResetEmail(email);return {ok:true}}
+async function sendPasswordReset(email){
+  await init();
+  const address=String(email||'').trim().toLowerCase();
+  if(!address)throw new Error('Masukkan alamat email yang terdaftar.');
+  const actionSettings={url:new URL('./index.html?auth=password-reset-complete',g.location.href).href,handleCodeInApp:false};
+  await auth.sendPasswordResetEmail(address,actionSettings);
+  return {ok:true};
+}
 
 async function adminList(sheet){await requireAdmin();const c=SHEET_COLLECTION[sheet];if(!c)throw new Error('Koleksi tidak dikenal: '+sheet);const rows=await allRows(c);if(sheet==='ADUAN')await Promise.all(rows.map(syncPublicComplaint));return {ok:true,rows:sheet==='KEUANGAN'?sortDate(rows,'Tanggal',true):rows}}
 function notificationSpec(sheet,oldRow,newRow,isNew){
