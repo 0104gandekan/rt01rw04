@@ -4,6 +4,7 @@ const PROP = {
   FIREBASE_PROJECT_ID: 'FIREBASE_PROJECT_ID',
   FIREBASE_WEB_API_KEY: 'FIREBASE_WEB_API_KEY',
   ROOT_FOLDER_ID: 'ROOT_FOLDER_ID',
+  SPREADSHEET_ID: 'SPREADSHEET_ID',
   FCM_CLIENT_EMAIL: 'FCM_CLIENT_EMAIL',
   FCM_PRIVATE_KEY: 'FCM_PRIVATE_KEY'
 };
@@ -13,7 +14,8 @@ const PROP = {
 const V6_SETUP = {
   FIREBASE_PROJECT_ID: 'PASTE_FIREBASE_PROJECT_ID',
   FIREBASE_WEB_API_KEY: 'PASTE_FIREBASE_WEB_API_KEY',
-  ROOT_FOLDER_ID: '1uNxiY7y_cKzEGqsFkuOHXqmWYrq6NIAM'
+  ROOT_FOLDER_ID: '1uNxiY7y_cKzEGqsFkuOHXqmWYrq6NIAM',
+  SPREADSHEET_ID: '10io88Vu87n2QNKhTLSK7rlBnzYwbXhSJG7tLmu2Ii3s'
 };
 
 function setupV6(){
@@ -42,6 +44,30 @@ function configureDriveRoot(){
   return {ok:true,rootFolderId:id,rootFolderName:name,message:'Folder utama Google Drive berhasil dikonfigurasi.'};
 }
 
+function configureSpreadsheet(){
+  const id=String(V6_SETUP.SPREADSHEET_ID||'').trim();
+  if(!id) throw new Error('Isi V6_SETUP.SPREADSHEET_ID terlebih dahulu.');
+  const ss=SpreadsheetApp.openById(id);
+  const tabs={
+    'Data Warga':['UID','Nama','NIK','No KK','Alamat','RT/RW','Status','Tanggal Daftar'],
+    'Pengurus':['UID','Nama','Jabatan','No HP','Email','Status'],
+    'Kas Masuk':['ID Transaksi','Tanggal','Nama','Kategori','Keterangan','Nominal','Pencatat'],
+    'Kas Keluar':['ID Transaksi','Tanggal','Kategori','Keterangan','Nominal','Pencatat'],
+    'Iuran Warga':['ID','Periode','Nama Warga','Jenis Iuran','Nominal','Status','Tanggal Bayar'],
+    'Laporan Bulanan':['ID Laporan','Jenis','Periode','Status','Dibuat Oleh','Disetujui Oleh','Tanggal','URL PDF'],
+    'Inventaris':['ID Aset','Nama Aset','Kategori','Jumlah','Kondisi','Lokasi','Status'],
+    'Surat':['ID Surat','Nomor Surat','Jenis','Pemohon','Status','Tanggal','URL PDF'],
+    'Aktivitas':['Waktu','Pengguna','Aksi','Modul','Keterangan']
+  };
+  Object.keys(tabs).forEach(name=>{
+    let sh=ss.getSheetByName(name);
+    if(!sh) sh=ss.insertSheet(name);
+    if(sh.getLastRow()===0){sh.getRange(1,1,1,tabs[name].length).setValues([tabs[name]]);sh.setFrozenRows(1);sh.getRange(1,1,1,tabs[name].length).setFontWeight('bold');}
+  });
+  PropertiesService.getScriptProperties().setProperty(PROP.SPREADSHEET_ID,id);
+  return {ok:true,spreadsheetId:id,spreadsheetName:ss.getName(),sheets:Object.keys(tabs),message:'Spreadsheet berhasil dihubungkan dan tab database disiapkan.'};
+}
+
 function deploymentStatus(){
   const p=PropertiesService.getScriptProperties();
   return {
@@ -49,6 +75,7 @@ function deploymentStatus(){
     firebaseProjectConfigured:!!p.getProperty(PROP.FIREBASE_PROJECT_ID),
     firebaseApiKeyConfigured:!!p.getProperty(PROP.FIREBASE_WEB_API_KEY),
     rootFolderConfigured:!!p.getProperty(PROP.ROOT_FOLDER_ID),
+    spreadsheetConfigured:!!p.getProperty(PROP.SPREADSHEET_ID),
     fcmConfigured:!!(p.getProperty(PROP.FCM_CLIENT_EMAIL)&&p.getProperty(PROP.FCM_PRIVATE_KEY))
   };
 }
