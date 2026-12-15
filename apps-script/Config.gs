@@ -32,6 +32,16 @@ function setupV6(){
   return {ok:true,version:V6_VERSION,rootFolderId:root.getId(),message:'V6 Google Drive service siap.'};
 }
 
+function configureDriveRoot(){
+  const id=String(V6_SETUP.ROOT_FOLDER_ID||'').trim();
+  if(!id) throw new Error('Isi V6_SETUP.ROOT_FOLDER_ID terlebih dahulu.');
+  const root=DriveApp.getFolderById(id);
+  const name=root.getName(); // Memastikan folder valid dan dapat diakses akun Apps Script.
+  PropertiesService.getScriptProperties().setProperty(PROP.ROOT_FOLDER_ID,id);
+  ['Pengurus','Ronda','Posyandu','Kegiatan','Aduan','Asset','Dokumen','Surat','Laporan','Signature','Branding','Warga'].forEach(n=>ensureChildFolder_(root,n));
+  return {ok:true,rootFolderId:id,rootFolderName:name,message:'Folder utama Google Drive berhasil dikonfigurasi.'};
+}
+
 function deploymentStatus(){
   const p=PropertiesService.getScriptProperties();
   return {
