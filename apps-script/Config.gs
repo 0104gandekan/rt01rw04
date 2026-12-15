@@ -64,6 +64,21 @@ function configureSpreadsheet(){
     if(!sh) sh=ss.insertSheet(name);
     if(sh.getLastRow()===0){sh.getRange(1,1,1,tabs[name].length).setValues([tabs[name]]);sh.setFrozenRows(1);sh.getRange(1,1,1,tabs[name].length).setFontWeight('bold');}
   });
+  // Data demo pengurus hanya dimasukkan bila tab masih berisi header saja.
+  // Ini bukan akun login Firebase; UID/email tetap kosong sampai akun autentik dibuat.
+  const pengurus=ss.getSheetByName('Pengurus');
+  if(pengurus && pengurus.getLastRow()===1){
+    const demo=[
+      ['', 'Imam Abdillah', 'KETUA_RT', '', '', 'DEMO - BELUM LOGIN'],
+      ['', 'Mutirah', 'SEKRETARIS', '', '', 'DEMO - BELUM LOGIN'],
+      ['', 'Narsiti', 'BENDAHARA', '', '', 'DEMO - BELUM LOGIN'],
+      ['', 'Suwandi', 'BPD', '', '', 'DEMO - BELUM LOGIN'],
+      ['', 'Sigit Prosetyo', 'KADUS', '', '', 'DEMO - BELUM LOGIN'],
+      ['', 'Momod', 'MODERATOR', '', '', 'DEMO - BELUM LOGIN'],
+      ['', 'Admin Demo', 'ADMIN', '', '', 'DEMO - BELUM LOGIN']
+    ];
+    pengurus.getRange(2,1,demo.length,demo[0].length).setValues(demo);
+  }
   PropertiesService.getScriptProperties().setProperty(PROP.SPREADSHEET_ID,id);
   return {ok:true,spreadsheetId:id,spreadsheetName:ss.getName(),sheets:Object.keys(tabs),message:'Spreadsheet berhasil dihubungkan dan tab database disiapkan.'};
 }
