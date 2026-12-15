@@ -12,7 +12,8 @@ const PROP = {
 // tetapi jangan pernah menaruh FCM private key di source code.
 const V6_SETUP = {
   FIREBASE_PROJECT_ID: 'PASTE_FIREBASE_PROJECT_ID',
-  FIREBASE_WEB_API_KEY: 'PASTE_FIREBASE_WEB_API_KEY'
+  FIREBASE_WEB_API_KEY: 'PASTE_FIREBASE_WEB_API_KEY',
+  ROOT_FOLDER_ID: '1uNxiY7y_cKzEGqsFkuOHXqmWYrq6NIAM'
 };
 
 function setupV6(){
@@ -21,6 +22,11 @@ function setupV6(){
   const p=PropertiesService.getScriptProperties();
   p.setProperty(PROP.FIREBASE_PROJECT_ID,String(V6_SETUP.FIREBASE_PROJECT_ID));
   p.setProperty(PROP.FIREBASE_WEB_API_KEY,String(V6_SETUP.FIREBASE_WEB_API_KEY));
+  if(String(V6_SETUP.ROOT_FOLDER_ID||'').trim()){
+    const folder=DriveApp.getFolderById(String(V6_SETUP.ROOT_FOLDER_ID).trim());
+    folder.getName(); // Pastikan folder ID valid dan akun Apps Script memiliki akses.
+    p.setProperty(PROP.ROOT_FOLDER_ID,String(V6_SETUP.ROOT_FOLDER_ID).trim());
+  }
   const root=ensureRootFolder_();
   ['Pengurus','Ronda','Posyandu','Kegiatan','Aduan','Asset','Dokumen','Surat','Laporan','Signature','Branding','Warga'].forEach(n=>ensureChildFolder_(root,n));
   return {ok:true,version:V6_VERSION,rootFolderId:root.getId(),message:'V6 Google Drive service siap.'};
