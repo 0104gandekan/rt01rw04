@@ -1,0 +1,8 @@
+{
+  "name": "apprt01rw04",
+  "compatibility_date": "2026-12-15",
+  "assets": {
+    "directory": "./docs",
+    "not_found_handling": "none"
+  }
+}
